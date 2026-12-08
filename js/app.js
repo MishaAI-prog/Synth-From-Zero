@@ -14,7 +14,20 @@
     document.body.classList.toggle('hear', on); document.body.classList.toggle('testing', M.test);
     $('mic').hidden = on; $('tstB').classList.toggle('on', M.test); $('tstB').textContent = M.test ? 'Вимкнути тест' : 'Тестовий режим';
     if (M.ui.state2) M.ui.state2();
+    inapp();
   };
+  // Посилання відкрилося всередині Telegram, Viber тощо: їхні вбудовані браузери не дають слухати MIDI
+  // (немає взагалі або «доступ заборонено»). Тоді пропонуємо відкрити в Chrome. На Android - кнопкою.
+  function inapp() {
+    const android = /Android/i.test(navigator.userAgent);
+    const bad = !host && !M.test && (!navigator.requestMIDIAccess || M.status === 'nosupport' || (M.status === 'denied' && android));
+    const el = $('inapp'); el.hidden = !bad; if (!bad) return;
+    const url = location.origin + location.pathname;
+    el.innerHTML = `<b>Тут я не чую синтезатор.</b> Схоже, посилання відкрилося всередині Telegram, Viber чи іншої програми, а там слухати MIDI не можна. Відкрий програму в <b>Chrome</b>.
+      ${android ? `<div class="row"><a class="filebtn main" href="intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end">Відкрити в Chrome</a></div>` : ''}
+      <p class="small">Або натисни «⋮» угорі → «Відкрити в браузері». Якщо ти вже в Chrome і натиснула «Блокувати», дозволь MIDI: значок ліворуч від адреси → «Дозволи».</p>
+      <p class="small mut">Посилання: ${U.esc(url)}</p>`;
+  }
   M.listen(e => { if (e.type === 'on') { const l = document.querySelector('.ear .led'); l.classList.add('blink'); setTimeout(() => l.classList.remove('blink'), 120); } });
   $('mic').onclick = () => M.start();
   $('tstB').onclick = () => { M.setTest(!M.test); U.toast(M.test ? 'Тестовий режим увімкнено. Нічого не зараховується.' : 'Тестовий режим вимкнено.'); U.go('today'); };
