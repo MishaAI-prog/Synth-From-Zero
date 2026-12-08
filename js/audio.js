@@ -9,8 +9,8 @@
   const script = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(Error('Не вдалося завантажити ' + src)); document.head.appendChild(s); });
   function load() {
     if (!ready) ready = (async () => {
-      if (!(window.tf && window.tf.loadGraphModel)) await script('vendor/tf.min.js?v=11');
-      if (!window.BasicPitchNotes) await script('vendor/basic-pitch/notes.js?v=11');
+      if (!(window.tf && window.tf.loadGraphModel)) await script('vendor/tf.min.js?v=12');
+      if (!window.BasicPitchNotes) await script('vendor/basic-pitch/notes.js?v=12');
       try { await tf.setBackend('webgl'); } catch (e) { await tf.setBackend('cpu'); }
       await tf.ready();
       return tf.loadGraphModel('vendor/basic-pitch/model.json');
@@ -62,13 +62,15 @@
     onProgress(1, 'Готово');
     return { notes: tidy(notes), cut, sec };
   }
-  // Барабан посеред довгої ноти модель чує як нову ноту тієї ж висоти, але тихішу. Склеюємо такі шматки.
-  // Справжній повтор ноти звучить так само голосно, його лишаємо.
+  // Модель іноді ріже одну ноту на шматки. Склеюємо, якщо наступний шматок тієї ж висоти йде впритул і:
+  // - він помітно тихіший (так чується барабан посеред довгої ноти), або
+  // - перший шматок дуже короткий (так розпадається протяжна нота голосу).
+  // Справжній повтор ноти звучить так само голосно й не буває таким коротким, його лишаємо.
   function tidy(notes) {
     const last = {}, out = [];
     for (const x of notes) {
-      const p = last[x.n];
-      if (p && x.t - (p.t + p.d) < 0.05 && x.vel < p.vel * 0.8) { p.d = Math.max(p.d, x.t + x.d - p.t); continue; }
+      const p = last[x.n], gap = p ? x.t - (p.t + p.d) : 1;
+      if (p && ((gap < 0.05 && x.vel < p.vel * 0.8) || (gap < 0.03 && p.d <= 0.16))) { p.d = Math.max(p.d, x.t + x.d - p.t); p.vel = Math.max(p.vel, x.vel); continue; }
       const y = Object.assign({}, x); out.push(y); last[x.n] = y;
     }
     return out;
@@ -78,7 +80,9 @@
     const tops = [];
     for (const x of notes) { const g = tops[tops.length - 1]; if (g && x.t - g.t < 0.08) { if (x.n > g.n) Object.assign(g, x); } else tops.push(Object.assign({}, x)); }
     const sorted = tops.map(x => x.n).sort((a, b) => a - b), mid = sorted[sorted.length >> 1];
-    return tops.filter(x => x.n >= mid - 12);
+    const line = tops.filter(x => x.n >= mid - 12);
+    // «Під'їзд» голосу: на мить звучить сусідня нота, а за нею впритул - справжня, довша. Коротку прибираємо.
+    return line.filter((x, i) => { const y = line[i + 1]; return !(y && x.d <= 0.16 && y.t - (x.t + x.d) < 0.03 && Math.abs(y.n - x.n) <= 2 && y.n !== x.n && y.d > x.d); });
   }
   window.AudioNotes = { transcribe, load, tidy, melody };
 })();
