@@ -63,11 +63,13 @@ t('курс: джерела, ноти на клавіатурі CT-S300, пал�
   // id унікальні
   assert.strictEqual(new Set(C.L.map(l => l.id)).size, C.L.length);
 });
-t('пісні акордами: акорди правильні, ноти на клавіатурі, є джерело', () => {
+t('готові пісні: «Щедрик» - ноти на клавіатурі, кроків стільки ж, скільки тривалостей', () => {
   const D = require('../js/songdata.js');
-  for (const c in D.V) { const n = D.V[c].map(N.parse); if (c !== 'G7') assert.strictEqual(N.chordName(n), c, 'акорд ' + c); n.forEach(x => assert.ok(N.fits(x))); assert.ok(N.fits(N.parse(D.BASS[c]))); }
-  assert.strictEqual(D.songs.length, 10);
-  for (const s of D.songs) { assert.ok(s.src[1].startsWith('https://'), s.id); assert.strictEqual(s.steps.length, s.beats.length, s.id); for (const n of N.seq(s.steps).flat()) assert.ok(N.fits(n), s.id); }
+  assert.strictEqual(D.songs.length, 1);
+  for (const s of D.songs) { const n = N.seq(s.steps); assert.strictEqual(n.length, s.beats.length, s.id); n.flat().forEach(x => assert.ok(N.fits(x), s.id)); }
+  const sh = D.songs[0], ns = N.seq(sh.steps);
+  assert.deepStrictEqual(ns.slice(0, 4).map(N.name), ['До', 'Сі', 'До', 'Ля']); // мотив «щед-рик»
+  assert.strictEqual(sh.beats.reduce((a, b) => a + b, 0) % 3, 0); // розмір 3/4: ціле число тактів
 });
 // MusicXML: акорд, дві нотні лінійки (backup), ліга, пауза, форшлаг; .mxl (zip) так само.
 const Mx = require('../engine/mxml.js');

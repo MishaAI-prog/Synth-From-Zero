@@ -21,16 +21,7 @@
     ['YouTube: відеоурок на піаніно', q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q + ' piano tutorial')]
   ];
   const findLinks = q => FIND.map(([t, u]) => `<a class="btn ghost" href="${esc(u(q))}" target="_blank" rel="noopener">${esc(t)}</a>`).join('');
-  const FIND_NOTE = '<p class="mut small">Відкриється сайт у браузері. На MuseScore ноти тепер здебільшого платні: перевірено 8 грудня 2026, дві партитури Kosandra коштують близько 0,5 $ кожна (або підписка). Безкоштовно там можна хіба що послухати. Скачуй лише файли <b>.mid</b> (MIDI) або <b>.mxl</b> / <b>.musicxml</b> (MusicXML); файли .exe та інші не відкривай. Потім перетягни файл у вікно програми або натисни «Додати пісню (ноти або аудіо)» у «Мої пісні». Ноти на цих сайтах записали слухачі, тож перевір кнопкою «Послухати зразок».</p>';
-  // Готові ноти MiyaGi на MuseScore (знайдено пошуком 8 грудня 2026). «офіційні» - видані самим MuseScore, можуть бути платні.
-  const READY = [
-    ['Kosandra - Miyagi & Andy Panda', 'для початківців', 'https://musescore.com/user/34246004/scores/5992330'],
-    ['Kosandra - Miyagi & Andy Panda (інший варіант)', 'для початківців', 'https://musescore.com/user/5044676/scores/7090432'],
-    ['Kosandra - Miyagi & Andy Panda (ще один)', 'для початківців', 'https://musescore.com/user/5814676/scores/15033415'],
-    ['Marmalade - Miyagi & Andy Panda', 'для початківців, офіційні', 'https://musescore.com/user/90375058/scores/22199272'],
-    ['I Got Love - Miyagi, Эндшпиль', 'середній рівень, офіційні', 'https://musescore.com/user/90375058/scores/23889169'],
-    ['Патрон - Miyagi & Andy Panda', 'середній рівень, офіційні', 'https://musescore.com/user/90375058/scores/22199335']
-  ];
+  const FIND_NOTE = '<p class="mut small">Відкриється сайт у браузері. На MuseScore ноти тепер здебільшого платні (перевірено 8 грудня 2026: близько 0,5 $ за пісню або підписка), безкоштовно там можна хіба що послухати. Скачуй лише файли <b>.mid</b> (MIDI) або <b>.mxl</b> / <b>.musicxml</b> (MusicXML); файли .exe та інші не відкривай. Потім перетягни файл у вікно програми або натисни «Додати пісню (ноти або аудіо)» у «Мої пісні». Ноти на цих сайтах записали слухачі, тож перевір кнопкою «Послухати зразок».</p>';
   const all = () => [...SONGS.map(s => Object.assign({ base: true }, s, { steps: N.seq(s.steps) })), ...st.songs];
   window.SongList = all;
 
@@ -98,8 +89,7 @@
       <div class="card"><h3>Де знайти ноти пісні</h3>
         <div class="row"><input id="fq" placeholder="виконавець і назва пісні" maxlength="80" style="flex:1;min-width:12em"></div>
         <div class="row" id="fl">${findLinks('')}</div>
-        <p><b>Уже знайдено на MuseScore (MiyaGi):</b></p>
-        <ul class="ready">${READY.map(r => `<li><a href="${esc(r[2])}" target="_blank" rel="noopener">${esc(r[0])}</a> <span class="mut small">· ${esc(r[1])}</span></li>`).join('')}</ul>${FIND_NOTE}</div>
+        ${FIND_NOTE}</div>
       ${list.length ? [...new Set(list.map(s => s.group || (s.base ? 'Вправи програми' : 'Додала сама')))].map(g => `<h3 class="sgH">${esc(g)}</h3><ul class="songs">${list.filter(s => (s.group || (s.base ? 'Вправи програми' : 'Додала сама')) === g).map(s => `<li><button data-s="${esc(s.id)}" class="b2">${esc(s.name)}<small>${s.chords ? esc(s.chords.join(' – ')) : s.steps.length + ' кроків'}${s.own ? ' · вправа програми' : s.base ? '' : s.audio ? ' · виписано з аудіо' : ' · додала сама'}</small></button>${s.base ? '' : `<button class="ghost small" data-del="${esc(s.id)}">Видалити</button>`}</li>`).join('')}</ul>`).join('') : '<p class="mut">Пісень поки немає.</p>'}`;
     $('mf').onchange = () => { const f = $('mf').files[0]; if (f) addFile(f, $('hand').value); };
     $('toSetup').onclick = () => U.go('setup');
