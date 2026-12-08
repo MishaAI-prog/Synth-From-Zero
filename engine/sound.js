@@ -41,6 +41,24 @@
     pump();
     return x;
   }
+  // Зіграти події з ритмом: events [{t, n: [ноти], d, v, mark?}] у долях (можуть накладатися: бас + акорд).
+  // onMark(mark) - коли настає подія з mark; onMark(-1) - кінець. total - довжина в долях.
+  function playEvents(events, total, bpm = 80, onMark) {
+    stop(); const c = ctx(), b = 60 / bpm, t0 = c.currentTime + 0.08, my = c.createGain(); my.connect(master); bus = my;
+    let i = 0;
+    const pump = () => {
+      if (bus !== my) return;
+      while (i < events.length && t0 + events[i].t * b < c.currentTime + 1.5) {
+        const e = events[i], when = t0 + e.t * b - c.currentTime;
+        e.n.forEach(n => note(n, when, e.d * b, e.v, my));
+        if (onMark && e.mark !== undefined) { const m = e.mark; timers.push(setTimeout(() => bus === my && onMark(m), Math.max(0, when * 1000))); }
+        i++;
+      }
+      if (i < events.length) timers.push(setTimeout(pump, 300));
+      else if (onMark) timers.push(setTimeout(() => bus === my && onMark(-1), Math.max(0, (t0 + total * b - c.currentTime) * 1000 + 300)));
+    };
+    pump();
+  }
   function stop() {
     timers.forEach(clearTimeout); timers = [];
     if (bus) { const g = bus; bus = null; try { g.gain.setTargetAtTime(0, ac.currentTime, 0.03); setTimeout(() => g.disconnect(), 300); } catch (e) {} }
@@ -65,5 +83,5 @@
     tick();
     return () => { alive = false; };
   }
-  window.Sound = { note, play, stop, click, metro, ctx, setVol: v => { ctx(); master.gain.value = v; } };
+  window.Sound = { note, play, playEvents, stop, click, metro, ctx, setVol: v => { ctx(); master.gain.value = v; } };
 })();

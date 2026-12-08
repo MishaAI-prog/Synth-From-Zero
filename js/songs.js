@@ -121,9 +121,9 @@
           ${window.Setup.card(s.id, s.setup)}
           <div class="row"><button class="main big" id="sgGo">Почати</button><button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
           <div class="card"><h3>Як має звучати</h3>
-            <p class="mut small">Програма зіграє всю пісню через колонки комп'ютера чи телефона й підсвітить клавіші, які звучать. Синтезатор при цьому нічого не грає.</p>
+            <p class="mut small">Програма зіграє всю пісню через колонки комп'ютера чи телефона й підсвітить клавіші, які звучать. Синтезатор при цьому нічого не грає.${s.seq ? ' Акорди звучать у ритмі пісні з басом (без мелодії). Темп приблизний: увімкни оригінал і підбери число, щоб збігалося.' : ''}</p>
             <div class="row"><button class="main" id="lsGo">▶ Послухати всю пісню</button>
-              <label class="small">Темп: <select id="lsSp"><option value="0.6">повільно</option><option value="1" selected>як у пісні</option></select></label>
+              ${s.seq ? `<label class="small">Темп: <input id="lsBpm" type="number" min="40" max="160" step="2" value="${s.bpm}" style="width:5em"> ударів/хв</label>` : '<label class="small">Темп: <select id="lsSp"><option value="0.6">повільно</option><option value="1" selected>як у пісні</option></select></label>'}
               <span id="lsNow" class="mut small"></span></div>
             <div id="lsKb"></div></div>
           <div id="sgForm"></div>`;
@@ -143,6 +143,18 @@
         $('lsGo').onclick = () => {
           if (on) { window.Sound.stop(); return end(); }
           on = true; $('lsGo').textContent = '■ Зупинити';
+          if (s.seq) {
+            const bpm = Math.min(160, Math.max(40, +$('lsBpm').value || s.bpm || 80)), reps = 4, one = window.SongData.groove(s.seq, s.style);
+            const events = []; for (let r = 0; r < reps; r++) one.events.forEach(e => events.push(Object.assign({}, e, { t: e.t + r * one.beats, mark: e.mark === undefined ? undefined : e.mark + r * s.seq.length })));
+            return window.Sound.playEvents(events, one.beats * reps, bpm, m => {
+              if (!$('lsKb')) return window.Sound.stop();
+              kb.clear('next'); kb.blabelsClear();
+              if (m < 0) return end();
+              const c = s.seq[m % s.seq.length][0];
+              [...window.SongData.V[c], window.SongData.BASS[c]].forEach(n => { kb.mark(n, 'next'); kb.blabel(n, nm(n)); });
+              $('lsNow').innerHTML = `Звучить: <b>${esc(window.SongData.SAY[c])}</b> + бас ${esc(nm(window.SongData.BASS[c]))} · коло ${Math.floor(m / s.seq.length) + 1} з ${reps}`;
+            });
+          }
           const bpm = Math.round((s.bpm || 80) * +$('lsSp').value);
           window.Sound.play(steps, s.beats, bpm, i => {
             if (!$('lsKb')) return window.Sound.stop();
