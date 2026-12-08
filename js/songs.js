@@ -21,7 +21,7 @@
     ['YouTube: відеоурок на піаніно', q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q + ' piano tutorial')]
   ];
   const findLinks = q => FIND.map(([t, u]) => `<a class="btn ghost" href="${esc(u(q))}" target="_blank" rel="noopener">${esc(t)}</a>`).join('');
-  const FIND_NOTE = '<p class="mut small">Відкриється сайт у браузері. На MuseScore скачати MIDI можна після реєстрації, частина нот там платна. Скачуй лише файли <b>.mid</b> (MIDI) або <b>.mxl</b> / <b>.musicxml</b> (MusicXML); файли .exe та інші не відкривай. Потім перетягни файл у вікно програми або натисни «Додати пісню з файлу нот» у «Мої пісні». Ноти на цих сайтах записали слухачі, тож перевір кнопкою «Послухати зразок».</p>';
+  const FIND_NOTE = '<p class="mut small">Відкриється сайт у браузері. На MuseScore ноти тепер здебільшого платні: перевірено 8 грудня 2026, дві партитури Kosandra коштують близько 0,5 $ кожна (або підписка). Безкоштовно там можна хіба що послухати. Скачуй лише файли <b>.mid</b> (MIDI) або <b>.mxl</b> / <b>.musicxml</b> (MusicXML); файли .exe та інші не відкривай. Потім перетягни файл у вікно програми або натисни «Додати пісню з файлу нот» у «Мої пісні». Ноти на цих сайтах записали слухачі, тож перевір кнопкою «Послухати зразок».</p>';
   // Готові ноти MiyaGi на MuseScore (знайдено пошуком 8 грудня 2026). «офіційні» - видані самим MuseScore, можуть бути платні.
   const READY = [
     ['Kosandra - Miyagi & Andy Panda', 'для початківців', 'https://musescore.com/user/34246004/scores/5992330'],
@@ -35,7 +35,7 @@
   window.SongList = all;
 
   // Додати пісню з файлу нот: MIDI (.mid) або MusicXML (.mxl, .musicxml). Ноти поза клавіатурою CT-S300 переносимо на октаву.
-  const NOTE_EXT = /.(midi?|mxl|musicxml|xml)$/i;
+  const NOTE_EXT = /\.(midi?|mxl|musicxml|xml)$/i;
   async function addFile(f, hand) {
     try {
       if (!NOTE_EXT.test(f.name)) throw Error('Це не файл нот. Потрібен .mid, .mxl або .musicxml.');
@@ -96,10 +96,38 @@
         el.innerHTML = `<p class="eyebrow">Пісня</p><h2>${esc(s.name)}</h2>${s.own ? '<p class="mut small">Власна вправа програми: мелодію й акорди склали ми, це не чужа пісня.</p>' : ''}${s.intro ? `<div class="card"><p>${s.intro}</p>${s.find ? `<p><b>Ноти мелодії й MIDI цієї пісні:</b></p><div class="row">${findLinks(s.find)}</div>${FIND_NOTE}` : ''}${s.src ? `<p class="src small mut">Джерело акордів: <a href="${esc(s.src[1])}" target="_blank" rel="noopener">${esc(s.src[0])}</a></p>` : ''}</div>` : ''}
           ${window.Setup.card(s.id, s.setup)}
           <div class="row"><button class="main big" id="sgGo">Почати</button><button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
+          <div class="card"><h3>Як має звучати</h3>
+            <p class="mut small">Програма зіграє всю пісню через колонки комп'ютера чи телефона й підсвітить клавіші, які звучать. Синтезатор при цьому нічого не грає.</p>
+            <div class="row"><button class="main" id="lsGo">▶ Послухати всю пісню</button>
+              <label class="small">Темп: <select id="lsSp"><option value="0.6">повільно</option><option value="1" selected>як у пісні</option></select></label>
+              <span id="lsNow" class="mut small"></span></div>
+            <div id="lsKb"></div></div>
           <div id="sgForm"></div>`;
+        listen();
         $('sgGo').onclick = () => U.go('song', s.id, 'play');
         $('sgEdit').onclick = () => { window.Setup.form($('sgForm'), s.id, s.setup, draw); $('sgForm').scrollIntoView({ behavior: 'smooth' }); };
         $('sgHow').onclick = () => U.go('setup'); $('sgBack').onclick = () => U.go('songs');
+      };
+      // Прослухати всю пісню: звук програми + підсвічені клавіші.
+      const listen = () => {
+        const steps = N.seq(s.steps), f = steps.flat();
+        const lo = Math.max(36, Math.min(...f) - 2), hi = Math.min(96, Math.max(Math.max(...f) + 2, lo + 14));
+        const kb = U.keyboard($('lsKb'), { lo, hi, labels: true });
+        const nm = s.flats ? N.nameFlat : N.name, say = i => (s.say && s.say[i]) || (Array.isArray(steps[i]) ? steps[i].map(nm).join(' + ') : nm(steps[i]));
+        let on = false;
+        const end = () => { on = false; kb.clear('next'); kb.blabelsClear(); $('lsGo').textContent = '▶ Послухати всю пісню'; $('lsNow').textContent = ''; };
+        $('lsGo').onclick = () => {
+          if (on) { window.Sound.stop(); return end(); }
+          on = true; $('lsGo').textContent = '■ Зупинити';
+          const bpm = Math.round((s.bpm || 80) * +$('lsSp').value);
+          window.Sound.play(steps, s.beats, bpm, i => {
+            if (!$('lsKb')) return window.Sound.stop();
+            kb.clear('next'); kb.blabelsClear();
+            if (i < 0) return end();
+            (Array.isArray(steps[i]) ? steps[i] : [steps[i]]).forEach(n => { kb.mark(n, 'next'); kb.blabel(n, nm(n)); });
+            $('lsNow').innerHTML = `Звучить: <b>${esc(say(i))}</b> · ${i + 1} з ${steps.length}`;
+          });
+        };
       };
       return draw();
     }

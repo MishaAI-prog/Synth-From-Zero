@@ -9,9 +9,9 @@
   };
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);
   // Простий «фортепіанний» звук: два тони, швидка атака, плавне згасання.
-  function note(n, when = 0, dur = 0.6, vol = 0.5) {
+  function note(n, when = 0, dur = 0.6, vol = 0.5, out) {
     const c = ctx(), t = c.currentTime + when;
-    const g = c.createGain(); g.connect(master);
+    const g = c.createGain(); g.connect(out || master);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
     g.gain.exponentialRampToValueAtTime(vol * 0.35, t + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.4);
     for (const [type, mul, v] of [['triangle', 1, 1], ['sine', 2, 0.25]]) {
@@ -20,18 +20,31 @@
     }
   }
   // Зіграти послідовність: steps - ноти або акорди, beats - тривалість кожного кроку в долях.
+  // Ноти плануємо потроху (на ~1,5 с наперед), тож і довгу пісню можна зупинити будь-коли: stop() глушить усе одразу.
+  // onStep(i) - коли починається крок i; onStep(-1) - кінець. Повертає довжину в секундах.
+  let bus = null;
   function play(steps, beats, bpm = 80, onStep) {
-    stop(); const b = 60 / bpm; let at = 0.05;
-    steps.forEach((s, i) => {
-      const d = (beats && beats[i]) || 1;
-      (Array.isArray(s) ? s : [s]).forEach(n => note(n, at, d * b * 0.9, Array.isArray(s) ? 0.3 : 0.5));
-      if (onStep) timers.push(setTimeout(() => onStep(i), at * 1000));
-      at += d * b;
-    });
-    if (onStep) timers.push(setTimeout(() => onStep(-1), at * 1000));
-    return at;
+    stop(); const c = ctx(), b = 60 / bpm, t0 = c.currentTime + 0.08, my = c.createGain(); my.connect(master); bus = my;
+    const at = []; let x = 0; steps.forEach((s, i) => { at.push(x); x += ((beats && beats[i]) || 1) * b; });
+    let i = 0;
+    const pump = () => {
+      if (bus !== my) return;
+      while (i < steps.length && t0 + at[i] < c.currentTime + 1.5) {
+        const s = steps[i], d = (beats && beats[i]) || 1, chord = Array.isArray(s);
+        (chord ? s : [s]).forEach(n => note(n, t0 + at[i] - c.currentTime, d * b * 0.9, chord ? 0.3 : 0.5, my));
+        if (onStep) { const k = i; timers.push(setTimeout(() => bus === my && onStep(k), Math.max(0, (t0 + at[k] - c.currentTime) * 1000))); }
+        i++;
+      }
+      if (i < steps.length) timers.push(setTimeout(pump, 300));
+      else if (onStep) timers.push(setTimeout(() => bus === my && onStep(-1), Math.max(0, (t0 + x - c.currentTime) * 1000 + 300)));
+    };
+    pump();
+    return x;
   }
-  function stop() { timers.forEach(clearTimeout); timers = []; }
+  function stop() {
+    timers.forEach(clearTimeout); timers = [];
+    if (bus) { const g = bus; bus = null; try { g.gain.setTargetAtTime(0, ac.currentTime, 0.03); setTimeout(() => g.disconnect(), 300); } catch (e) {} }
+  }
   function click(when = 0, strong = false) {
     const c = ctx(), t = c.currentTime + when, o = c.createOscillator(), g = c.createGain();
     o.frequency.value = strong ? 1600 : 1000; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(strong ? 0.6 : 0.35, t + 0.002);
