@@ -35,10 +35,33 @@
   window.SongList = all;
 
   // Додати пісню з файлу нот: MIDI (.mid) або MusicXML (.mxl, .musicxml). Ноти поза клавіатурою CT-S300 переносимо на октаву.
-  const NOTE_EXT = /\.(midi?|mxl|musicxml|xml)$/i;
-  async function addFile(f, hand) {
+  const NOTE_EXT = /\.(midi?|mxl|musicxml|xml)$/i, AUDIO_EXT = /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|webm)$/i;
+  let busy = false;
+  // Пісня з аудіо: модель сама виписує ноти. Показуємо, скільки вже зроблено.
+  async function addAudio(f, hand) {
+    if (busy) return U.toast('Зачекай, попередня пісня ще розпізнається.');
+    if (f.size > 60e6) return U.toast('Аудіофайл завеликий (більше 60 МБ).', 6000);
+    busy = true;
+    const box = document.createElement('div'); box.className = 'prog';
+    box.innerHTML = '<div class="card"><h3>Виписую ноти з пісні</h3><p id="pgT" class="mut">Починаю…</p><div class="bar"><i id="pgB"></i></div><p class="mut small">Усе рахується на цьому пристрої, файл нікуди не надсилається. Пісня на 3 хвилини може займати хвилину-дві.</p></div>';
+    document.body.appendChild(box);
     try {
-      if (!NOTE_EXT.test(f.name)) throw Error('Це не файл нот. Потрібен .mid, .mxl або .musicxml.');
+      const r0 = await window.AudioNotes.transcribe(f, (p, t) => { const b = document.getElementById('pgB'), x = document.getElementById('pgT'); if (b) b.style.width = Math.round(p * 100) + '%'; if (x) x.textContent = t; });
+      const fit = n => { while (n < N.LO) n += 12; while (n > N.HI) n -= 12; return n; };
+      const notes = r0.notes.map(x => Object.assign({}, x, { n: fit(x.n) }));
+      if (notes.length < 4) throw Error('У записі не вдалося почути нот.');
+      const r = window.Smf.steps((hand || 'top') === 'top' ? window.AudioNotes.melody(notes) : notes, hand || 'top');
+      const name = f.name.replace(AUDIO_EXT, '').trim().slice(0, 60) || 'Пісня';
+      const id = 'u' + Date.now();
+      st.songs.push({ id, name, steps: r.steps.slice(0, 2000), beats: r.beats.slice(0, 2000), bpm: 60, audio: true });
+      St.save(); U.toast('Ноти виписано: ' + name + (r0.cut ? ' (лише перші 6 хвилин)' : '') + '. Послухай, чи схоже, і починай.', 8000); U.go('song', id);
+    } catch (e) { U.toast('Не вдалося виписати ноти: ' + e.message, 9000); }
+    finally { busy = false; box.remove(); }
+  }
+  async function addFile(f, hand) {
+    if (AUDIO_EXT.test(f.name) || /^audio\//.test(f.type)) return addAudio(f, hand);
+    try {
+      if (!NOTE_EXT.test(f.name)) throw Error('Це не файл нот і не аудіо. Потрібен .mid, .mxl, .musicxml або mp3/wav.');
       if (f.size > 20e6) throw Error('Файл завеликий.');
       const b = new Uint8Array(await f.arrayBuffer());
       const midi = b[0] === 0x4d && b[1] === 0x54 && b[2] === 0x68 && b[3] === 0x64;
@@ -66,8 +89,9 @@
     const list = all();
     el.innerHTML = `<p class="eyebrow">Мої пісні</p><h2>Мої пісні</h2>
       <p class="mut">Скачай ноти пісні (файл <b>.mid</b>, <b>.mxl</b> або <b>.musicxml</b>) і додай сюди кнопкою або просто перетягни файл у вікно програми. Програма сама візьме з нього ноти, одразу відкриє пісню й підсвічуватиме, які клавіші натискати.</p>
+      <p class="mut">Немає нот? Додай саму пісню (<b>mp3</b>, <b>wav</b>, <b>m4a</b>): програма сама спробує виписати з неї ноти. Найкраще виходить, коли в записі одна мелодія (піаніно, голос). З повної пісні з барабанами й басом вийде лише приблизна чернетка.</p>
       <div class="card"><div class="row">
-        <label class="filebtn main">Додати пісню з файлу нот<input type="file" id="mf" accept=".mid,.midi,.mxl,.musicxml,.xml" hidden></label>
+        <label class="filebtn main">Додати пісню (ноти або аудіо)<input type="file" id="mf" accept=".mid,.midi,.mxl,.musicxml,.xml,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm,audio/*" hidden></label>
         <label class="small">Що вчити: <select id="hand"><option value="top">лише мелодію (права рука)</option><option value="all">усі ноти</option><option value="low">лише бас (ліва рука)</option></select></label></div>
         <p class="mut small">Файл лишається на цьому пристрої, нікуди не надсилається. Барабани з файлу не беру. До кожної пісні можна записати, який тембр і темп ставити на синтезаторі.</p>
         <div class="row"><button class="ghost" id="toSetup">Як налаштувати синтезатор</button></div></div>
@@ -76,7 +100,7 @@
         <div class="row" id="fl">${findLinks('')}</div>
         <p><b>Уже знайдено на MuseScore (MiyaGi):</b></p>
         <ul class="ready">${READY.map(r => `<li><a href="${esc(r[2])}" target="_blank" rel="noopener">${esc(r[0])}</a> <span class="mut small">· ${esc(r[1])}</span></li>`).join('')}</ul>${FIND_NOTE}</div>
-      ${list.length ? [...new Set(list.map(s => s.group || (s.base ? 'Вправи програми' : 'Додала сама')))].map(g => `<h3 class="sgH">${esc(g)}</h3><ul class="songs">${list.filter(s => (s.group || (s.base ? 'Вправи програми' : 'Додала сама')) === g).map(s => `<li><button data-s="${esc(s.id)}" class="b2">${esc(s.name)}<small>${s.chords ? esc(s.chords.join(' – ')) : s.steps.length + ' кроків'}${s.own ? ' · вправа програми' : s.base ? '' : ' · додала сама'}</small></button>${s.base ? '' : `<button class="ghost small" data-del="${esc(s.id)}">Видалити</button>`}</li>`).join('')}</ul>`).join('') : '<p class="mut">Пісень поки немає.</p>'}`;
+      ${list.length ? [...new Set(list.map(s => s.group || (s.base ? 'Вправи програми' : 'Додала сама')))].map(g => `<h3 class="sgH">${esc(g)}</h3><ul class="songs">${list.filter(s => (s.group || (s.base ? 'Вправи програми' : 'Додала сама')) === g).map(s => `<li><button data-s="${esc(s.id)}" class="b2">${esc(s.name)}<small>${s.chords ? esc(s.chords.join(' – ')) : s.steps.length + ' кроків'}${s.own ? ' · вправа програми' : s.base ? '' : s.audio ? ' · виписано з аудіо' : ' · додала сама'}</small></button>${s.base ? '' : `<button class="ghost small" data-del="${esc(s.id)}">Видалити</button>`}</li>`).join('')}</ul>`).join('') : '<p class="mut">Пісень поки немає.</p>'}`;
     $('mf').onchange = () => { const f = $('mf').files[0]; if (f) addFile(f, $('hand').value); };
     $('toSetup').onclick = () => U.go('setup');
     const fl = () => { const q = $('fq').value.trim(); $('fl').innerHTML = findLinks(q); $('fl').querySelectorAll('a').forEach(a => { a.onclick = e => { if (!q) { e.preventDefault(); U.toast('Спершу напиши назву пісні.'); $('fq').focus(); } }; }); };
@@ -93,7 +117,7 @@
     const s = all().find(x => x.id === id); if (!s) return U.go('songs');
     if (go !== 'play') {
       const draw = () => {
-        el.innerHTML = `<p class="eyebrow">Пісня</p><h2>${esc(s.name)}</h2>${s.own ? '<p class="mut small">Власна вправа програми: мелодію й акорди склали ми, це не чужа пісня.</p>' : ''}${s.intro ? `<div class="card"><p>${s.intro}</p>${s.find ? `<p><b>Ноти мелодії й MIDI цієї пісні:</b></p><div class="row">${findLinks(s.find)}</div>${FIND_NOTE}` : ''}${s.src ? `<p class="src small mut">Джерело акордів: <a href="${esc(s.src[1])}" target="_blank" rel="noopener">${esc(s.src[0])}</a></p>` : ''}</div>` : ''}
+        el.innerHTML = `<p class="eyebrow">Пісня</p><h2>${esc(s.name)}</h2>${s.audio ? '<div class="card warn-card"><p><b>Ноти виписала програма з аудіо.</b> Можуть бути помилки: зайві або пропущені ноти. Спершу натисни «Послухати всю пісню» нижче й порівняй з оригіналом.</p></div>' : ''}${s.own ? '<p class="mut small">Власна вправа програми: мелодію й акорди склали ми, це не чужа пісня.</p>' : ''}${s.intro ? `<div class="card"><p>${s.intro}</p>${s.find ? `<p><b>Ноти мелодії й MIDI цієї пісні:</b></p><div class="row">${findLinks(s.find)}</div>${FIND_NOTE}` : ''}${s.src ? `<p class="src small mut">Джерело акордів: <a href="${esc(s.src[1])}" target="_blank" rel="noopener">${esc(s.src[0])}</a></p>` : ''}</div>` : ''}
           ${window.Setup.card(s.id, s.setup)}
           <div class="row"><button class="main big" id="sgGo">Почати</button><button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
           <div class="card"><h3>Як має звучати</h3>

@@ -23,6 +23,7 @@
 - `js/course.js` - 17 уроків і перевірка рівня. `js/steps.js` - як проходиться крок. `js/screens.js` - сторінки.
 - `js/game.js` - гра «Ноти летять». `js/tools.js` - метроном, «що я граю», «Мій синтезатор». `js/songs.js` - пісні.
 - `program/Synth.cs` - вікно програми (WebView2) з автооновленням; збірка `program/build.cmd`. Прогрес - у `%LOCALAPPDATA%\SynthFromZero\progress.json` + `backups\`, журнал слуху - `log.txt`.
+- `js/audio.js` - пісня з аудіофайлу: ноти виписує модель Basic Pitch (Spotify, Apache-2.0) на самому пристрої. Сторонні файли лежать у `vendor/` без змін: `vendor/tf.min.js` - TensorFlow.js 3.21.0 (збірка es2017, без eval), `vendor/basic-pitch/` - модель і `toMidi.js` з @spotify/basic-pitch 1.0.1, ліцензії поруч. Вантажаться лише коли вибрати аудіофайл.
 - Тести: `node tests/test.js`. Перевірка в браузері: `node tools/serve.js` → http://localhost:8317.
 
 ## Що нового

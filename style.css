@@ -155,3 +155,5 @@ a.btn{color:var(--t);text-decoration:none}
 .ready{margin:.3em 0 .6em;padding-left:1.2em}.ready li{margin:.25em 0}
 
 body.drop::after{content:'Відпусти файл нот тут';position:fixed;inset:12px;border:3px dashed var(--a);border-radius:20px;background:rgba(0,0,0,.55);color:#fff;font-size:28px;font-weight:700;display:flex;align-items:center;justify-content:center;z-index:100;pointer-events:none}
+.prog{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:90;padding:20px}.prog .card{max-width:520px;width:100%}
+.bar{height:12px;border-radius:6px;background:var(--s3);overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;width:0;background:var(--a);transition:width .3s}
