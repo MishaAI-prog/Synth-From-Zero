@@ -4,7 +4,13 @@
 (function () {
   const U = window.UI, M = window.Midi, N = window.Notes, S = window.Sound, St = window.Store, $ = U.$;
   const fmtStep = x => Array.isArray(x) ? x.map(N.name).join(' + ') : N.name(x);
-  const range = notes => { const f = notes.flat(); let lo = Math.min(...f), hi = Math.max(...f); lo = Math.max(36, Math.min(lo - 5, 48)); hi = Math.min(96, Math.max(hi + 5, 72)); if (hi - lo < 24) hi = lo + 24; return [lo, hi]; };
+  // Які клавіші показати. На телефоні (вузький екран) - лише потрібні ноти й по кілька клавіш довкола, щоб клавіші були ширші.
+  const narrow = () => innerWidth < 700;
+  const range = notes => {
+    const f = notes.flat(); let lo = Math.min(...f), hi = Math.max(...f);
+    if (narrow()) { lo = Math.max(36, lo - 2); hi = Math.min(96, hi + 2); if (hi - lo < 12) { const pad = Math.ceil((12 - (hi - lo)) / 2); lo = Math.max(36, lo - pad); hi = Math.min(96, lo + 12 > hi ? lo + 12 : hi); } return [lo, hi]; }
+    lo = Math.max(36, Math.min(lo - 5, 48)); hi = Math.min(96, Math.max(hi + 5, 72)); if (hi - lo < 24) hi = lo + 24; return [lo, hi];
+  };
 
   function run(box, step, o = {}) {
     const offs = [];
@@ -21,6 +27,7 @@
       <div class="task">${step.text}</div>
       ${step.staff ? `<div id="stf" class="stfbox"></div>` : ''}
       <div id="msg" class="msg" aria-live="polite">${step.rhythm ? 'Натисни «Почати з метрономом».' : 'Я слухаю.'}</div>
+      <p class="rot small mut">↻ Поверни телефон горизонтально: клавіші будуть більші.</p>
       <div id="kb"></div>
       <div class="row">
         ${step.rhythm ? '<button class="main" id="go">Почати з метрономом</button>' : ''}

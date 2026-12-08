@@ -62,6 +62,15 @@
   $('fullB').onclick = () => { if (host) host.postMessage('full'); else if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
   if (!host) addEventListener('keydown', e => { if (e.key === 'F11') { e.preventDefault(); $('fullB').click(); } });
 
+  // Екран не гасне, поки програма відкрита й видима (корисно на телефоні). Коли програму сховати чи закрити, телефон знову керує екраном сам.
+  let lock = null;
+  const keepAwake = async () => { if (!('wakeLock' in navigator) || document.hidden || lock) return; try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch (e) {} };
+  document.addEventListener('visibilitychange', keepAwake);
+  addEventListener('pointerdown', keepAwake, { passive: true });
+  keepAwake();
+  // У браузері просимо не стирати дані програми самостійно (коли мало місця). Якщо людина сама очистить дані браузера - вони все одно зникнуть.
+  if (!host && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
   U.go('today');
   if (!st.seen) { $('help').showModal(); if (N[0]) { st.newsSeen = N[0].id; St.save(); } }
   else if (N[0] && st.newsSeen !== N[0].id) openNews(true);

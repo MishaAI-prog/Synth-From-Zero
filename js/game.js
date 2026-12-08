@@ -21,7 +21,7 @@
       <div class="row"><select id="lv">${lv.map(x => `<option value="${x.id}" ${x === cur ? 'selected' : ''} ${x.open ? '' : 'disabled'}>${esc(x.title)}${x.open ? '' : ' 🔒'}</option>`).join('')}</select>
         <label class="row small"><input type="checkbox" id="names" ${st.labels ? 'checked' : ''}> Підписи на нотах</label>
         <button class="main" id="go">Грати</button></div>
-      <div class="game"><canvas id="cv"></canvas><div id="kb"></div></div>
+      <p class="rot small mut">↻ Поверни телефон горизонтально: клавіші будуть більші.</p><div class="game"><canvas id="cv"></canvas><div id="kb"></div></div>
       <p id="score" class="msg" aria-live="polite"></p>`;
     $('lv').onchange = () => { cur = lv.find(x => x.id === $('lv').value); };
     $('names').onchange = () => { st.labels = $('names').checked; St.save(); };

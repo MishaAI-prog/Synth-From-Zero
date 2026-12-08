@@ -1,0 +1,12 @@
+{
+  "name": "Синтезатор з нуля",
+  "short_name": "Синтезатор",
+  "description": "Тренажер для Casio CT-S300",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#121212",
+  "theme_color": "#121212",
+  "icons": [{ "src": "icon.png", "sizes": "256x256", "type": "image/png", "purpose": "any" }]
+}

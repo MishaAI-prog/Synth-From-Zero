@@ -25,6 +25,7 @@
       <h2>${st.myName ? 'Привіт, ' + esc(st.myName) + '!' : 'Привіт!'}</h2>${window.Winter ? Winter.line() : ''}
       <p class="mut">${mins ? `Сьогодні вже ${mins} хв гри.` : 'Сьогодні ще не грала.'} ${streak > 1 ? `Днів поспіль: <b>${streak}</b>.` : ''}</p>
       ${M.status !== 'ok' && !M.test ? `<div class="card warn-card"><b>Я поки не чую синтезатор.</b> Під'єднай його USB-кабелем, увімкни й натисни «Увімкнути слух» угорі. <button class="ghost" id="howC">Як підключити</button></div>` : ''}
+      ${window.Backup && Backup.due() ? `<div class="card"><b>Збережи копію прогресу.</b> Минув тиждень або більше. Якщо дані браузера очистяться, копія все поверне. <div class="row"><button class="main" id="bkNow">${navigator.canShare ? 'Надіслати собі копію' : 'Зберегти копію у файл'}</button></div></div>` : ''}
       ${fresh ? `
       <div class="card hero">
         <h3>Почнемо з короткої перевірки</h3>
@@ -43,6 +44,7 @@
         <button class="b2" id="gPlace">🔎 Перевірка рівня<small>${st.placed ? 'пройти ще раз' : '3 хвилини'}</small></button>
       </div>`;
     const h = $('howC'); if (h) h.onclick = () => U.go('synth');
+    if ($('bkNow')) $('bkNow').onclick = async () => { await (navigator.canShare ? Backup.share() : Backup.save()); U.go('today'); };
     if ($('place')) $('place').onclick = () => U.go('place');
     if ($('zero')) $('zero').onclick = () => U.go('lesson', C.L[0].id);
     if ($('start')) $('start').onclick = () => U.go('session');
