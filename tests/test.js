@@ -63,4 +63,10 @@ t('курс: джерела, ноти на клавіатурі CT-S300, пал�
   // id унікальні
   assert.strictEqual(new Set(C.L.map(l => l.id)).size, C.L.length);
 });
+t('пісні акордами: акорди правильні, ноти на клавіатурі, є джерело', () => {
+  const D = require('../js/songdata.js');
+  for (const c in D.V) { const n = D.V[c].map(N.parse); if (c !== 'G7') assert.strictEqual(N.chordName(n), c, 'акорд ' + c); n.forEach(x => assert.ok(N.fits(x))); assert.ok(N.fits(N.parse(D.BASS[c]))); }
+  assert.strictEqual(D.songs.length, 10);
+  for (const s of D.songs) { assert.ok(s.src[1].startsWith('https://'), s.id); assert.strictEqual(s.steps.length, s.beats.length, s.id); for (const n of N.seq(s.steps).flat()) assert.ok(N.fits(n), s.id); }
+});
 console.log(`\nУсе гаразд: ${ok} перевірок.`);
