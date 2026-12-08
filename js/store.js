@@ -13,6 +13,7 @@
     best: {},     // рекорди гри: рівень -> очки
     placed: '',   // з якого уроку почала після перевірки рівня
     songs: [],    // її пісні: { id, name, steps, beats, bpm }
+    setups: {},   // налаштування синтезатора до пісні: id -> { tone, sus, bpm, note }
     theme: 'dark', seen: false, newsSeen: '', labels: true, ny: true, lastBak: '', vol: 0.5, t: 0, myName: ''
   });
   const st = blank();

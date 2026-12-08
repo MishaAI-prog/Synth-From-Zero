@@ -142,4 +142,7 @@ body.ny{background:radial-gradient(1100px 520px at 75% -8%,#d9e6f5 0%,transparen
   .ear #mic{padding:8px 14px}
   #earT{font-size:13.5px}
   body.testing .ear #tstB{display:inline-block}
-}
+}/* таблиця тембрів у «Як налаштувати синтезатор» */
+.tones { border-collapse: collapse; width: 100%; margin: .4em 0; }
+.tones td { padding: .25em .6em .25em 0; border-bottom: 1px solid rgba(127,127,127,.2); vertical-align: top; }
+.tones td:first-child { font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -54,6 +54,7 @@
         <p><b>Зараз:</b> <span id="stt">${stTxt}</span></p>
         <p class="mut small">Якщо синтезатора не видно: перевір, що він увімкнений, витягни й встав кабель, натисни «Увімкнути слух» ще раз. Деякі кабелі вміють лише заряджати - тоді потрібен інший кабель.</p>
         <p class="src small mut">Джерела: ${U.srcLinks(C.SRC, ['casio', 'casioMan'])}</p></div>
+      <div class="card"><h3>Як налаштувати синтезатор</h3><p>Тембр (звук), темп, SUSTAIN, MY SETUP і що перевірити, якщо програма плутає ноти: які кнопки натискати на CT-S300.</p><div class="row"><button class="main" id="toSetup">Відкрити підказку</button></div></div>
       <div class="card"><h3>Підключення до телефона (Android)</h3>
         <ol class="howto">
           <li><div>Потрібен кабель <b>USB-C — USB-B</b> (або micro-USB — USB-B, залежно від телефона), або перехідник <b>USB-OTG</b> плюс звичайний кабель, як у принтера.</div></li>
@@ -77,6 +78,7 @@
         <div class="row"><button id="bk">Зберегти копію у файл</button>${navigator.canShare ? '<button id="sh">Надіслати прогрес (Telegram, Viber, пошта…)</button>' : ''}<label class="filebtn">Відновити з файлу<input type="file" id="rs" accept=".json" hidden></label></div></div>`;
     const ref = () => { const s = $('stt'); if (s) s.textContent = { off: 'Слух ще не ввімкнено.', asking: 'Питаю дозвіл…', ok: 'Чую: ' + M.names().join(', '), none: 'Слух увімкнено, але синтезатора не бачу.', denied: 'Доступ до MIDI заборонено.', nosupport: 'Цей браузер не вміє слухати MIDI.' }[M.status]; };
     const prev = M.ui.state2; M.ui.state2 = ref;
+    $('toSetup').onclick = () => U.go('setup');
     $('tst').onchange = () => M.setTest($('tst').checked);
     $('nm').onchange = () => { st.myName = $('nm').value.trim(); St.save(); };
     $('bk').onclick = () => Backup.save();
