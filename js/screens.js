@@ -24,7 +24,7 @@
       <p class="eyebrow">Сьогодні</p>
       <h2>${st.myName ? 'Привіт, ' + esc(st.myName) + '!' : 'Привіт!'}</h2>${window.Winter ? Winter.line() : ''}
       <p class="mut">${mins ? `Сьогодні вже ${mins} хв гри.` : 'Сьогодні ще не грала.'} ${streak > 1 ? `Днів поспіль: <b>${streak}</b>.` : ''}</p>
-      ${M.status !== 'ok' && !M.test ? `<div class="card warn-card"><b>Я поки не чую синтезатор.</b> Під'єднай його USB-кабелем, увімкни й натисни «Увімкнути слух» угорі. <button class="ghost" id="howC">Як підключити</button></div>` : ''}
+      ${!navigator.requestMIDIAccess ? `<div class="card warn-card"><b>Цей браузер не вміє слухати синтезатор.</b> Так буває, коли посилання відкрилося всередині Telegram, Viber чи іншої програми. Відкрий його в <b>Chrome</b>.${/Android/i.test(navigator.userAgent) ? `<div class="row"><a class="filebtn main" href="intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end">Відкрити в Chrome</a></div>` : ''}<p class="small mut">Або в Telegram натисни «⋮» угорі → «Відкрити в браузері» (Chrome). Посилання: ${esc(location.origin + location.pathname)}</p></div>` : M.status !== 'ok' && !M.test ? `<div class="card warn-card"><b>Я поки не чую синтезатор.</b> Під'єднай його USB-кабелем, увімкни й натисни «Увімкнути слух» угорі. <button class="ghost" id="howC">Як підключити</button></div>` : ''}
       ${window.Backup && Backup.due() ? `<div class="card"><b>Збережи копію прогресу.</b> Минув тиждень або більше. Якщо дані браузера очистяться, копія все поверне. <div class="row"><button class="main" id="bkNow">${navigator.canShare ? 'Надіслати собі копію' : 'Зберегти копію у файл'}</button></div></div>` : ''}
       ${fresh ? `
       <div class="card hero">

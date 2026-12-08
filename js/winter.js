@@ -38,7 +38,7 @@
   function snow() {
     const a = document.querySelector('aside'); if (!a) return;
     layer(a, 'snow', 26, false);
-    layer(document.body, 'snowbg', Math.round(Math.min(70, innerWidth * innerHeight / 30000)), true);
+    layer(document.body, 'snowbg', Math.round(Math.max(18, Math.min(70, innerWidth * innerHeight / 30000))), true);
     addEventListener('resize', resize);
     cv = true;
     let last = performance.now(), acc = 0;

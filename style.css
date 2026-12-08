@@ -129,7 +129,7 @@ body.ny .ear{background:transparent;backdrop-filter:blur(6px)}
 .drift{position:fixed;left:0;right:0;bottom:0;height:70px;pointer-events:none;z-index:0;
   background:radial-gradient(60% 60px at 15% 100%,#ffffff 0 98%,transparent 100%),radial-gradient(45% 46px at 55% 100%,#ffffff 0 98%,transparent 100%),radial-gradient(50% 56px at 92% 100%,#ffffff 0 98%,transparent 100%);opacity:.5}
 :root[data-theme=dark] .drift{opacity:.06}
-@media(max-width:820px){aside .snow,.garland,.brand .nyhat,.snowbg,.drift{display:none}}
+@media(max-width:820px){.drift{height:40px}.garland.top{height:10px}.garland.top i{width:5px;height:7px}}
 /* телефон: підказка повернути горизонтально */
 .rot{display:none;margin:4px 0}
 @media (max-width:700px) and (orientation:portrait){.rot{display:block}}
