@@ -130,8 +130,8 @@
     $('again').onclick = reset;
     $('skip').onclick = () => done('skip');
     if (step.rhythm) $('go').onclick = () => {
-      reset(); msg('Слухай: 1, 2, 3, 4…');
-      stopMetro = S.metro(step.bpm, 4, i => { if (i === 3) { armed = true; msg('Грай!'); } });
+      const per = step.per || 4; reset(); msg('Слухай: ' + (per === 3 ? '1, 2, 3…' : '1, 2, 3, 4…'));
+      stopMetro = S.metro(step.bpm, per, i => { if (i === per - 1) { armed = true; msg('Грай!'); } });
     };
     return () => { offs.forEach(fn => fn()); if (stopMetro) stopMetro(); };
   }

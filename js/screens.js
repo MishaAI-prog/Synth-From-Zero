@@ -59,6 +59,12 @@
     el.querySelectorAll('[data-l]').forEach(b => { b.onclick = () => U.go('lesson', b.dataset.l); });
   };
 
+  // Після уроку - готові пісні, які вже можна спробувати з тим, що вивчила.
+  const songCard = L => {
+    const all = (window.SongData && window.SongData.songs) || [], list = ((L && L.songs) || []).map(id => all.find(s => s.id === id)).filter(Boolean);
+    return list.length ? `<div class="card"><h3>🎵 Тепер можна зіграти</h3><p class="mut small">З тим, що ти вже вмієш, ці пісні вийдуть. Вони є в «Мої пісні».</p><div class="row">${list.map(s => `<button data-song="${esc(s.id)}">${esc(s.name)}</button>`).join('')}</div></div>` : '';
+  };
+
   // ---------- Урок (і заняття з кількох частин) ----------
   // parts: [{ title, steps, lesson? }]. Після кожного кроку - наступний; наприкінці - підсумок.
   function runner(el, parts, opt = {}) {
@@ -97,8 +103,10 @@
         <div class="card">${sum.map(x => `<p>${x.all ? '✓' : x.test ? '🧪' : '◐'} <b>${esc(x.part.title)}</b>: почуто ${x.heard} з ${x.n} завдань${x.test ? ' (тестовий режим - не зараховано)' : ''}${!x.all && !x.test && x.n ? '. Пропущене повернеться в повторення.' : ''}</p>`).join('')}</div>
         ${L && L.check.length ? `<div class="card"><h3>Перевір себе</h3><p class="mut small">Цього програма не бачить. Постав галочку чесно, найкраще перед дзеркалом.</p>${L.check.map((c, k) => `<label class="chk"><input type="checkbox" data-c="${k}" ${st.self[L.id + ':' + k] ? 'checked' : ''}> ${esc(c)}</label>`).join('')}</div>` : ''}
         ${L && L.goal ? `<p class="mut">Мета уроку: ${esc(L.goal)}</p>` : ''}
+        ${songCard(L)}
         <div class="row"><button class="main big" id="fin">${opt.finText || 'До курсу'}</button>${L ? '<button id="rep">Пройти ще раз</button>' : ''}</div>`;
       el.querySelectorAll('[data-c]').forEach(c => { c.onchange = () => { if (!St.real()) return; st.self[L.id + ':' + c.dataset.c] = c.checked; St.save(); }; });
+      el.querySelectorAll('[data-song]').forEach(b => { b.onclick = () => U.go('song', b.dataset.song); });
       $('fin').onclick = () => U.go(opt.finGo || 'course');
       if ($('rep')) $('rep').onclick = () => U.go('lesson', L.id);
       if (opt.onEnd) opt.onEnd(sum);
