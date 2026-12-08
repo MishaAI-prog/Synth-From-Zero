@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- Програма нічого не надсилає в інтернет і в синтезатор. Посилання на джерела відкриваються лише за кліком. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>Синтезатор з нуля</title><link rel="stylesheet" href="style.css?v=1"></head><body>
+<title>Синтезатор з нуля</title><link rel="stylesheet" href="style.css?v=2"></head><body>
 <aside>
   <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="9" width="34" height="22" rx="4" fill="#f0b54f"/><path d="M9 17v14M15 17v14M21 17v14M27 17v14M33 17v14" stroke="#141413" stroke-width="1.6"/><path d="M12 17h3v8h-3zM18 17h3v8h-3zM30 17h3v8h-3z" fill="#141413"/></svg><h1>Синтезатор з нуля<small>Casio CT-S300</small></h1></div>
   <nav>
@@ -18,6 +18,7 @@
     <button id="helpB"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 17.5v.1M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20"/></svg><span>Як користуватися</span></button>
     <button id="newsB"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5Z"/></svg><span>Що нового</span></button>
     <button id="updS"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg><span>Перевірити оновлення</span></button>
+    <button id="nyB" hidden><svg viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2 3-2M9 20l3-2 3 2"/></svg><span>Вимкнути сніг</span></button>
     <button id="themeB"><svg viewBox="0 0 24 24"><path d="M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10Z"/></svg><span>Світла тема</span></button>
     <button id="fullB"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>На весь екран (F11)</span></button>
   </div>
@@ -53,7 +54,7 @@
   <div class="row"><button class="main" id="newsX">Зрозуміло</button></div>
 </dialog>
 <div id="toast" role="status" hidden></div>
-<script src="engine/notes.js?v=1"></script><script src="engine/midi.js?v=1"></script><script src="engine/sound.js?v=1"></script><script src="engine/smf.js?v=1"></script>
-<script src="js/course.js?v=1"></script><script src="js/store.js?v=1"></script><script src="js/ui.js?v=1"></script><script src="js/news.js?v=1"></script>
-<script src="js/steps.js?v=1"></script><script src="js/screens.js?v=1"></script><script src="js/songs.js?v=1"></script><script src="js/game.js?v=1"></script><script src="js/tools.js?v=1"></script><script src="js/app.js?v=1"></script>
+<script src="engine/notes.js?v=2"></script><script src="engine/midi.js?v=2"></script><script src="engine/sound.js?v=2"></script><script src="engine/smf.js?v=2"></script>
+<script src="js/course.js?v=2"></script><script src="js/store.js?v=2"></script><script src="js/ui.js?v=2"></script><script src="js/news.js?v=2"></script>
+<script src="js/steps.js?v=2"></script><script src="js/screens.js?v=2"></script><script src="js/songs.js?v=2"></script><script src="js/game.js?v=2"></script><script src="js/tools.js?v=2"></script><script src="js/winter.js?v=2"></script><script src="js/app.js?v=2"></script>
 </body></html>

@@ -22,7 +22,7 @@
     const fresh = !Object.keys(st.done).length && !st.placed;
     el.innerHTML = `
       <p class="eyebrow">Сьогодні</p>
-      <h2>${st.myName ? 'Привіт, ' + esc(st.myName) + '!' : 'Привіт!'}</h2>
+      <h2>${st.myName ? 'Привіт, ' + esc(st.myName) + '!' : 'Привіт!'}</h2>${window.Winter ? Winter.line() : ''}
       <p class="mut">${mins ? `Сьогодні вже ${mins} хв гри.` : 'Сьогодні ще не грала.'} ${streak > 1 ? `Днів поспіль: <b>${streak}</b>.` : ''}</p>
       ${M.status !== 'ok' && !M.test ? `<div class="card warn-card"><b>Я поки не чую синтезатор.</b> Під'єднай його USB-кабелем, увімкни й натисни «Увімкнути слух» угорі. <button class="ghost" id="howC">Як підключити</button></div>` : ''}
       ${fresh ? `

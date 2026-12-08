@@ -108,3 +108,25 @@ dialog::backdrop{background:#0009}.dhead{display:flex;justify-content:space-betw
   main{padding:18px 14px 50px}
   .task{font-size:18px}
 }
+
+/* новорічний настрій (js/winter.js): сніг, гірлянди, замети, шапочка на значку. Як у «Гітарі з нуля». */
+aside .snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+aside>*:not(.snow):not(.garland){position:relative;z-index:1}
+.garland{position:absolute;top:0;left:0;right:0;height:16px;display:flex;justify-content:space-around;pointer-events:none;z-index:2;border-top:1px solid #ffffff22}
+.garland i{width:6px;height:9px;border-radius:50% 50% 45% 45%;margin-top:2px;opacity:.75;animation:nyglow 3s ease-in-out infinite}
+.garland i:nth-child(4n+1){background:#f0b54f}.garland i:nth-child(4n+2){background:#e5534b}.garland i:nth-child(4n+3){background:#57ab5a}.garland i:nth-child(4n){background:#6cb6ff}
+@keyframes nyglow{50%{opacity:.3}}
+body.ny .brand{position:relative}
+.brand .nyhat{position:absolute;left:14px;top:-9px;width:30px;height:22px;transform:rotate(-14deg);pointer-events:none}
+.nyline{margin:-4px 0 10px;font-size:14.5px;color:#7f9cc0}:root[data-theme=dark] .nyline{color:#cfd8e3}
+.snowbg{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:0}
+body.ny main{position:relative;z-index:1}
+body.ny{background:radial-gradient(1100px 520px at 75% -8%,#d9e6f5 0%,transparent 70%) fixed,var(--bg)}
+:root[data-theme=dark] body.ny{background:radial-gradient(1100px 520px at 75% -8%,#1d3150 0%,transparent 70%) fixed,var(--bg)}
+body.ny .ear{background:transparent;backdrop-filter:blur(6px)}
+.garland.top{position:absolute;top:0;left:0;right:0;height:14px;border-top:0}
+.garland.top i{width:6px;height:9px;margin-top:1px;opacity:.9}
+.drift{position:fixed;left:0;right:0;bottom:0;height:70px;pointer-events:none;z-index:0;
+  background:radial-gradient(60% 60px at 15% 100%,#ffffff 0 98%,transparent 100%),radial-gradient(45% 46px at 55% 100%,#ffffff 0 98%,transparent 100%),radial-gradient(50% 56px at 92% 100%,#ffffff 0 98%,transparent 100%);opacity:.5}
+:root[data-theme=dark] .drift{opacity:.06}
+@media(max-width:820px){aside .snow,.garland,.brand .nyhat,.snowbg,.drift{display:none}}
