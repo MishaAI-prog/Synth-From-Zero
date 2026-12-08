@@ -21,7 +21,7 @@
     ['YouTube: відеоурок на піаніно', q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q + ' piano tutorial')]
   ];
   const findLinks = q => FIND.map(([t, u]) => `<a class="btn ghost" href="${esc(u(q))}" target="_blank" rel="noopener">${esc(t)}</a>`).join('');
-  const FIND_NOTE = '<p class="mut small">Відкриється сайт у браузері. На MuseScore скачати MIDI можна після реєстрації, частина нот там платна. Скачуй лише файли <b>.mid</b> або <b>.midi</b>; файли .exe та інші не відкривай. Потім: «Додати пісню з MIDI-файлу» тут, у «Мої пісні». Ноти на цих сайтах записали слухачі, тож перевір кнопкою «Послухати зразок».</p>';
+  const FIND_NOTE = '<p class="mut small">Відкриється сайт у браузері. На MuseScore скачати MIDI можна після реєстрації, частина нот там платна. Скачуй лише файли <b>.mid</b> (MIDI) або <b>.mxl</b> / <b>.musicxml</b> (MusicXML); файли .exe та інші не відкривай. Потім перетягни файл у вікно програми або натисни «Додати пісню з файлу нот» у «Мої пісні». Ноти на цих сайтах записали слухачі, тож перевір кнопкою «Послухати зразок».</p>';
   // Готові ноти MiyaGi на MuseScore (знайдено пошуком 8 грудня 2026). «офіційні» - видані самим MuseScore, можуть бути платні.
   const READY = [
     ['Kosandra - Miyagi & Andy Panda', 'для початківців', 'https://musescore.com/user/34246004/scores/5992330'],
@@ -34,12 +34,40 @@
   const all = () => [...SONGS.map(s => Object.assign({ base: true }, s, { steps: N.seq(s.steps) })), ...st.songs];
   window.SongList = all;
 
+  // Додати пісню з файлу нот: MIDI (.mid) або MusicXML (.mxl, .musicxml). Ноти поза клавіатурою CT-S300 переносимо на октаву.
+  const NOTE_EXT = /.(midi?|mxl|musicxml|xml)$/i;
+  async function addFile(f, hand) {
+    try {
+      if (!NOTE_EXT.test(f.name)) throw Error('Це не файл нот. Потрібен .mid, .mxl або .musicxml.');
+      if (f.size > 20e6) throw Error('Файл завеликий.');
+      const b = new Uint8Array(await f.arrayBuffer());
+      const midi = b[0] === 0x4d && b[1] === 0x54 && b[2] === 0x68 && b[3] === 0x64;
+      const m = midi ? window.Smf.parse(b) : await window.Mxml.parse(b);
+      const fit = n => { while (n < N.LO) n += 12; while (n > N.HI) n -= 12; return n; };
+      const notes = m.notes.map(x => Object.assign({}, x, { n: fit(x.n) }));
+      if (!notes.length) throw Error('У файлі не знайшлося нот.');
+      const r = window.Smf.steps(notes, hand || 'top');
+      const name = (m.name || f.name.replace(NOTE_EXT, '')).trim().slice(0, 60) || 'Пісня';
+      const id = 'u' + Date.now();
+      st.songs.push({ id, name, steps: r.steps.slice(0, 2000), beats: r.beats.slice(0, 2000), bpm: Math.min(200, Math.max(40, m.bpm)) });
+      St.save(); U.toast('Додано: ' + name + ' (' + Math.min(2000, r.steps.length) + ' кроків). Можна починати!', 6000); U.go('song', id);
+    } catch (e) { U.toast('Не вдалося прочитати файл: ' + e.message, 8000); }
+  }
+  // Перетягнути файл нот у будь-яке місце вікна.
+  addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); document.body.classList.add('drop'); } });
+  addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
+  addEventListener('drop', e => {
+    if (!e.dataTransfer || !e.dataTransfer.files.length) return;
+    e.preventDefault(); document.body.classList.remove('drop');
+    const sel = document.getElementById('hand'); addFile(e.dataTransfer.files[0], sel ? sel.value : 'top');
+  });
+
   U.screens.songs = el => {
     const list = all();
     el.innerHTML = `<p class="eyebrow">Мої пісні</p><h2>Мої пісні</h2>
-      <p class="mut">Додай пісню з MIDI-файлу (.mid): я візьму з нього ноти, і ти вчитимеш пісню кроками або в грі.</p>
+      <p class="mut">Скачай ноти пісні (файл <b>.mid</b>, <b>.mxl</b> або <b>.musicxml</b>) і додай сюди кнопкою або просто перетягни файл у вікно програми. Програма сама візьме з нього ноти, одразу відкриє пісню й підсвічуватиме, які клавіші натискати.</p>
       <div class="card"><div class="row">
-        <label class="filebtn main">Додати пісню з MIDI-файлу<input type="file" id="mf" accept=".mid,.midi" hidden></label>
+        <label class="filebtn main">Додати пісню з файлу нот<input type="file" id="mf" accept=".mid,.midi,.mxl,.musicxml,.xml" hidden></label>
         <label class="small">Що вчити: <select id="hand"><option value="top">лише мелодію (права рука)</option><option value="all">усі ноти</option><option value="low">лише бас (ліва рука)</option></select></label></div>
         <p class="mut small">Файл лишається на цьому пристрої, нікуди не надсилається. Барабани з файлу не беру. До кожної пісні можна записати, який тембр і темп ставити на синтезаторі.</p>
         <div class="row"><button class="ghost" id="toSetup">Як налаштувати синтезатор</button></div></div>
@@ -49,18 +77,7 @@
         <p><b>Уже знайдено на MuseScore (MiyaGi):</b></p>
         <ul class="ready">${READY.map(r => `<li><a href="${esc(r[2])}" target="_blank" rel="noopener">${esc(r[0])}</a> <span class="mut small">· ${esc(r[1])}</span></li>`).join('')}</ul>${FIND_NOTE}</div>
       ${list.length ? [...new Set(list.map(s => s.group || (s.base ? 'Вправи програми' : 'Додала сама')))].map(g => `<h3 class="sgH">${esc(g)}</h3><ul class="songs">${list.filter(s => (s.group || (s.base ? 'Вправи програми' : 'Додала сама')) === g).map(s => `<li><button data-s="${esc(s.id)}" class="b2">${esc(s.name)}<small>${s.chords ? esc(s.chords.join(' – ')) : s.steps.length + ' кроків'}${s.own ? ' · вправа програми' : s.base ? '' : ' · додала сама'}</small></button>${s.base ? '' : `<button class="ghost small" data-del="${esc(s.id)}">Видалити</button>`}</li>`).join('')}</ul>`).join('') : '<p class="mut">Пісень поки немає.</p>'}`;
-    $('mf').onchange = async () => {
-      const f = $('mf').files[0]; if (!f) return;
-      try {
-        const m = window.Smf.parse(new Uint8Array(await f.arrayBuffer()));
-        const notes = m.notes.filter(x => N.fits(x.n));
-        if (!notes.length) throw Error('У файлі немає нот, які є на CT-S300.');
-        const r = window.Smf.steps(notes, $('hand').value);
-        const name = (m.name || f.name.replace(/\.midi?$/i, '')).slice(0, 60);
-        st.songs.push({ id: 'u' + Date.now(), name, steps: r.steps.slice(0, 2000), beats: r.beats.slice(0, 2000), bpm: Math.min(200, Math.max(40, m.bpm)) });
-        St.save(); U.toast('Додано: ' + name); U.go('songs');
-      } catch (e) { U.toast('Не вдалося прочитати файл: ' + e.message, 8000); }
-    };
+    $('mf').onchange = () => { const f = $('mf').files[0]; if (f) addFile(f, $('hand').value); };
     $('toSetup').onclick = () => U.go('setup');
     const fl = () => { const q = $('fq').value.trim(); $('fl').innerHTML = findLinks(q); $('fl').querySelectorAll('a').forEach(a => { a.onclick = e => { if (!q) { e.preventDefault(); U.toast('Спершу напиши назву пісні.'); $('fq').focus(); } }; }); };
     $('fq').oninput = fl; fl();

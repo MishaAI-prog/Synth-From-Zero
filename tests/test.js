@@ -69,4 +69,39 @@ t('пісні акордами: акорди правильні, ноти на �
   assert.strictEqual(D.songs.length, 10);
   for (const s of D.songs) { assert.ok(s.src[1].startsWith('https://'), s.id); assert.strictEqual(s.steps.length, s.beats.length, s.id); for (const n of N.seq(s.steps).flat()) assert.ok(N.fits(n), s.id); }
 });
-console.log(`\nУсе гаразд: ${ok} перевірок.`);
+// MusicXML: акорд, дві нотні лінійки (backup), ліга, пауза, форшлаг; .mxl (zip) так само.
+const Mx = require('../engine/mxml.js');
+const XML = `<?xml version="1.0"?><!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "x.dtd">
+<score-partwise version="4.0"><work><work-title>Тест</work-title></work><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+<part id="P1"><measure number="1"><attributes><divisions>2</divisions><staves>2</staves></attributes><direction><sound tempo="90"/></direction>
+<note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><staff>1</staff></note>
+<note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><tie type="start"/><staff>1</staff></note>
+<backup><duration>4</duration></backup>
+<note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><staff>2</staff></note>
+<note><chord/><pitch><step>G</step><octave>3</octave></pitch><duration>4</duration><staff>2</staff></note>
+</measure><measure number="2"><note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><tie type="stop"/><staff>1</staff></note>
+<note><rest/><duration>2</duration><staff>1</staff></note><note><grace/><pitch><step>A</step><octave>4</octave></pitch><staff>1</staff></note>
+<note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><staff>1</staff></note></measure></part></score-partwise>`;
+t('MusicXML: ноти, акорди, дві руки, ліги', () => {
+  const m = Mx.parseXml(XML);
+  assert.strictEqual(m.bpm, 90); assert.strictEqual(m.name, 'Тест');
+  assert.deepStrictEqual(m.notes.map(x => [x.n, x.t, x.d]), [[48, 0, 2], [55, 0, 2], [64, 0, 1], [66, 1, 2], [71, 4, 1]]);
+  const r = Smf.steps(m.notes, 'top'); assert.deepStrictEqual(r.steps, [64, 66, 71]); assert.deepStrictEqual(r.beats, [1, 3, 1]);
+  assert.deepStrictEqual(Smf.steps(m.notes, 'all').steps, [[48, 55, 64], 66, 71]);
+});
+(async () => {
+  const z = require('zlib'), files = [['META-INF/container.xml', '<container><rootfiles><rootfile full-path="score.xml"/></rootfiles></container>'], ['score.xml', XML]];
+  const loc = [], cen = []; let off = 0;
+  for (const [nm, txt] of files) {
+    const raw = Buffer.from(txt), d = z.deflateRawSync(raw), n = Buffer.from(nm), h = Buffer.alloc(30);
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(8, 8); h.writeUInt32LE(d.length, 18); h.writeUInt32LE(raw.length, 22); h.writeUInt16LE(n.length, 26);
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(d.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(off, 42);
+    loc.push(h, n, d); cen.push(c, n); off += 30 + n.length + d.length;
+  }
+  const cd = Buffer.concat(cen), e = Buffer.alloc(22);
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(files.length, 8); e.writeUInt16LE(files.length, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(off, 16);
+  const m = await Mx.parse(new Uint8Array(Buffer.concat([...loc, cd, e])));
+  assert.strictEqual(m.notes.length, 5); ok++; console.log('✓ MusicXML у стиснутому .mxl');
+  console.log(`\nУсе гаразд: ${ok} перевірок.`);
+})().catch(e => { console.error(e); process.exit(1); });
