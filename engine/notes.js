@@ -6,6 +6,9 @@
   const LO = 36, HI = 96, MID = 60;
   const black = n => [1, 3, 6, 8, 10].includes(((n % 12) + 12) % 12);
   const name = n => NAMES[((n % 12) + 12) % 12];
+  // Чорна клавіша через бемоль (Мі♭ замість Ре♯) - для пісень у бемольних тональностях.
+  const FLATS = { 1: 'Ре♭', 3: 'Мі♭', 6: 'Соль♭', 8: 'Ля♭', 10: 'Сі♭' };
+  const nameFlat = n => FLATS[((n % 12) + 12) % 12] || name(n);
   const lat = n => LAT[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
   // Октава так, як кажуть у школі: 60..71 - перша, 48..59 - мала, 72..83 - друга.
   const OCT = { 2: 'контроктава', 3: 'велика', 4: 'мала', 5: 'перша', 6: 'друга', 7: 'третя', 8: 'четверта' };
@@ -73,6 +76,6 @@
     return '';
   }
 
-  const api = { NAMES, LAT, LO, HI, MID, black, name, lat, oct, full, parse, seq, fits, follower, timing, loud, chordName };
+  const api = { NAMES, LAT, LO, HI, MID, black, name, nameFlat, lat, oct, full, parse, seq, fits, follower, timing, loud, chordName };
   if (typeof module !== 'undefined') module.exports = api; else root.Notes = api;
 })(typeof window !== 'undefined' ? window : globalThis);

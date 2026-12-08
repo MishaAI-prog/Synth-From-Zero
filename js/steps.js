@@ -3,7 +3,9 @@
 // 'unsure' (програма не може перевірити - не рахується ні як так, ні як ні), 'skip' (пропущено), 'retry' (не вийшло).
 (function () {
   const U = window.UI, M = window.Midi, N = window.Notes, S = window.Sound, St = window.Store, $ = U.$;
-  const fmtStep = x => Array.isArray(x) ? x.map(N.name).join(' + ') : N.name(x);
+  const fmtStep = (x, flats) => { const nm = flats ? N.nameFlat : N.name; return Array.isArray(x) ? x.map(nm).join(' + ') : nm(x); };
+  // Що показати словами для кроку i: підпис із пісні (step.say) або назви нот.
+  const sayStep = (step, i) => (step.say && step.say[i]) || fmtStep(step.play[i], step.flats);
   // Які клавіші показати. На телефоні (вузький екран) - лише потрібні ноти й по кілька клавіш довкола, щоб клавіші були ширші.
   const narrow = () => innerWidth < 700;
   const range = notes => {
@@ -28,6 +30,7 @@
       ${step.staff ? `<div id="stf" class="stfbox"></div>` : ''}
       <div id="msg" class="msg" aria-live="polite">${step.rhythm ? 'Натисни «Почати з метрономом».' : 'Я слухаю.'}</div>
       <p class="rot small mut">↻ Поверни телефон горизонтально: клавіші будуть більші.</p>
+      <div id="now" class="now"></div>
       <div id="kb"></div>
       <div class="row">
         ${step.rhythm ? '<button class="main" id="go">Почати з метрономом</button>' : ''}
@@ -42,12 +45,13 @@
     let f, srcs, times, vels, finished, stopMetro = null, armed = !step.rhythm;
     const beatsAt = step.beats ? step.beats.reduce((a, b, i) => (a.push(i ? a[i - 1] + step.beats[i - 1] : 0), a), []) : null;
     function paint() {
-      kb.clear('next'); kb.fingersClear();
+      kb.clear('next'); kb.fingersClear(); kb.blabelsClear(); $('now').innerHTML = '';
       if (step.staff) $('stf').innerHTML = U.staff(target.map(x => Array.isArray(x) ? x[0] : x), step.staff, f.i);
       if (finished || step.hideNext || step.staff || step.any) return;
       const w = target[f.i]; if (w === undefined) return;
       const ws = Array.isArray(w) ? w : [w];
-      ws.forEach(n => kb.mark(n, 'next'));
+      ws.forEach(n => { kb.mark(n, 'next'); kb.blabel(n, (step.flats ? N.nameFlat : N.name)(n)); });
+      $('now').innerHTML = `Натисни: <b>${U.esc(sayStep(step, f.i))}</b>${target[f.i + 1] !== undefined ? `<span class="nx2">далі: ${U.esc(sayStep(step, f.i + 1))}</span>` : ''}`;
       const fg = step.fingers && step.fingers[f.i];
       if (fg != null) { const parts = String(fg).split('-'); ws.forEach((n, k) => kb.finger(n, parts.length === ws.length ? parts[k] : parts[0])); }
     }
@@ -111,7 +115,7 @@
       if (r.type === 'wrong') {
         kb.flash(e.n, 'bad');
         const k = St.st.keys[e.n] = St.st.keys[e.n] || [0, 0]; if (St.real() && e.src === 'midi') k[1]++;
-        msg(step.hideNext || step.staff ? `Це <b>${N.name(e.n)}</b>. Спробуй іншу.` : `Це <b>${N.name(e.n)}</b>, а треба <b>${fmtStep(r.want || target[f.i])}</b>.`, 'warn');
+        msg(step.hideNext || step.staff ? `Це <b>${(step.flats ? N.nameFlat : N.name)(e.n)}</b>. Спробуй іншу.` : `Це <b>${(step.flats ? N.nameFlat : N.name)(e.n)}</b>, а треба <b>${r.want ? fmtStep(r.want, step.flats) : sayStep(step, f.i)}</b>.`, 'warn');
         return;
       }
       if (r.type === 'part') { msg('Тримай і додай решту нот акорду.'); return; }

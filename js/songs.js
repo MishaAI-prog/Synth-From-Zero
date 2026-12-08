@@ -14,6 +14,23 @@
     ...((window.SongData && window.SongData.songs) || [])
   ];
   const U = window.UI, St = window.Store, st = St.st, N = window.Notes, $ = U.$, esc = U.esc;
+  // Де шукати ноти пісні: пошук на сайтах (відкривається в браузері). Програма нічого не скачує сама.
+  const FIND = [
+    ['MuseScore (ноти й MIDI)', q => 'https://musescore.com/sheetmusic?text=' + encodeURIComponent(q)],
+    ['Google: MIDI-файл', q => 'https://www.google.com/search?q=' + encodeURIComponent(q + ' midi')],
+    ['YouTube: відеоурок на піаніно', q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q + ' piano tutorial')]
+  ];
+  const findLinks = q => FIND.map(([t, u]) => `<a class="btn ghost" href="${esc(u(q))}" target="_blank" rel="noopener">${esc(t)}</a>`).join('');
+  const FIND_NOTE = '<p class="mut small">Відкриється сайт у браузері. На MuseScore скачати MIDI можна після реєстрації, частина нот там платна. Скачуй лише файли <b>.mid</b> або <b>.midi</b>; файли .exe та інші не відкривай. Потім: «Додати пісню з MIDI-файлу» тут, у «Мої пісні». Ноти на цих сайтах записали слухачі, тож перевір кнопкою «Послухати зразок».</p>';
+  // Готові ноти MiyaGi на MuseScore (знайдено пошуком 8 грудня 2026). «офіційні» - видані самим MuseScore, можуть бути платні.
+  const READY = [
+    ['Kosandra - Miyagi & Andy Panda', 'для початківців', 'https://musescore.com/user/34246004/scores/5992330'],
+    ['Kosandra - Miyagi & Andy Panda (інший варіант)', 'для початківців', 'https://musescore.com/user/5044676/scores/7090432'],
+    ['Kosandra - Miyagi & Andy Panda (ще один)', 'для початківців', 'https://musescore.com/user/5814676/scores/15033415'],
+    ['Marmalade - Miyagi & Andy Panda', 'для початківців, офіційні', 'https://musescore.com/user/90375058/scores/22199272'],
+    ['I Got Love - Miyagi, Эндшпиль', 'середній рівень, офіційні', 'https://musescore.com/user/90375058/scores/23889169'],
+    ['Патрон - Miyagi & Andy Panda', 'середній рівень, офіційні', 'https://musescore.com/user/90375058/scores/22199335']
+  ];
   const all = () => [...SONGS.map(s => Object.assign({ base: true }, s, { steps: N.seq(s.steps) })), ...st.songs];
   window.SongList = all;
 
@@ -26,6 +43,11 @@
         <label class="small">Що вчити: <select id="hand"><option value="top">лише мелодію (права рука)</option><option value="all">усі ноти</option><option value="low">лише бас (ліва рука)</option></select></label></div>
         <p class="mut small">Файл лишається на цьому пристрої, нікуди не надсилається. Барабани з файлу не беру. До кожної пісні можна записати, який тембр і темп ставити на синтезаторі.</p>
         <div class="row"><button class="ghost" id="toSetup">Як налаштувати синтезатор</button></div></div>
+      <div class="card"><h3>Де знайти ноти пісні</h3>
+        <div class="row"><input id="fq" placeholder="виконавець і назва пісні" maxlength="80" style="flex:1;min-width:12em"></div>
+        <div class="row" id="fl">${findLinks('')}</div>
+        <p><b>Уже знайдено на MuseScore (MiyaGi):</b></p>
+        <ul class="ready">${READY.map(r => `<li><a href="${esc(r[2])}" target="_blank" rel="noopener">${esc(r[0])}</a> <span class="mut small">· ${esc(r[1])}</span></li>`).join('')}</ul>${FIND_NOTE}</div>
       ${list.length ? [...new Set(list.map(s => s.group || (s.base ? 'Вправи програми' : 'Додала сама')))].map(g => `<h3 class="sgH">${esc(g)}</h3><ul class="songs">${list.filter(s => (s.group || (s.base ? 'Вправи програми' : 'Додала сама')) === g).map(s => `<li><button data-s="${esc(s.id)}" class="b2">${esc(s.name)}<small>${s.chords ? esc(s.chords.join(' – ')) : s.steps.length + ' кроків'}${s.own ? ' · вправа програми' : s.base ? '' : ' · додала сама'}</small></button>${s.base ? '' : `<button class="ghost small" data-del="${esc(s.id)}">Видалити</button>`}</li>`).join('')}</ul>`).join('') : '<p class="mut">Пісень поки немає.</p>'}`;
     $('mf').onchange = async () => {
       const f = $('mf').files[0]; if (!f) return;
@@ -40,6 +62,8 @@
       } catch (e) { U.toast('Не вдалося прочитати файл: ' + e.message, 8000); }
     };
     $('toSetup').onclick = () => U.go('setup');
+    const fl = () => { const q = $('fq').value.trim(); $('fl').innerHTML = findLinks(q); $('fl').querySelectorAll('a').forEach(a => { a.onclick = e => { if (!q) { e.preventDefault(); U.toast('Спершу напиши назву пісні.'); $('fq').focus(); } }; }); };
+    $('fq').oninput = fl; fl();
     el.querySelectorAll('[data-s]').forEach(b => { b.onclick = () => U.go('song', b.dataset.s); });
     el.querySelectorAll('[data-del]').forEach(b => {
       let armed = false;
@@ -52,7 +76,7 @@
     const s = all().find(x => x.id === id); if (!s) return U.go('songs');
     if (go !== 'play') {
       const draw = () => {
-        el.innerHTML = `<p class="eyebrow">Пісня</p><h2>${esc(s.name)}</h2>${s.own ? '<p class="mut small">Власна вправа програми: мелодію й акорди склали ми, це не чужа пісня.</p>' : ''}${s.intro ? `<div class="card"><p>${s.intro}</p>${s.src ? `<p class="src small mut">Джерело акордів: <a href="${esc(s.src[1])}" target="_blank" rel="noopener">${esc(s.src[0])}</a></p>` : ''}</div>` : ''}
+        el.innerHTML = `<p class="eyebrow">Пісня</p><h2>${esc(s.name)}</h2>${s.own ? '<p class="mut small">Власна вправа програми: мелодію й акорди склали ми, це не чужа пісня.</p>' : ''}${s.intro ? `<div class="card"><p>${s.intro}</p>${s.find ? `<p><b>Ноти мелодії й MIDI цієї пісні:</b></p><div class="row">${findLinks(s.find)}</div>${FIND_NOTE}` : ''}${s.src ? `<p class="src small mut">Джерело акордів: <a href="${esc(s.src[1])}" target="_blank" rel="noopener">${esc(s.src[0])}</a></p>` : ''}</div>` : ''}
           ${window.Setup.card(s.id, s.setup)}
           <div class="row"><button class="main big" id="sgGo">Почати</button><button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
           <div id="sgForm"></div>`;
@@ -63,7 +87,9 @@
       return draw();
     }
     const parts = [];
-    for (let i = 0; i < s.steps.length; i += 8) parts.push({ text: s.chords ? `Частина ${parts.length + 1}. Акорди по черзі: натисни підсвічені клавіші разом. Низька окрема нота - бас лівою рукою.` : `Частина ${parts.length + 1}. Грай ноти по черзі, підсвічена клавіша - наступна.`, play: s.steps.slice(i, i + 8), beats: s.beats && s.beats.slice(i, i + 8), bpm: Math.round((s.bpm || 80) * 0.6) });
+    const cuts = s.split ? [0, s.split, s.steps.length] : [0, s.steps.length], starts = [];
+    for (let c = 0; c < cuts.length - 1; c++) for (let i = cuts[c]; i < cuts[c + 1]; i += 8) starts.push([i, Math.min(i + 8, cuts[c + 1])]);
+    for (const [i, j] of starts) parts.push({ text: s.chords ? (s.split && i >= s.split ? `Частина ${parts.length + 1}. Тепер із басом: спершу низька нота лівою рукою, потім акорд правою.` : `Частина ${parts.length + 1}. Акорди по черзі правою рукою: натисни підсвічені клавіші разом.`) : `Частина ${parts.length + 1}. Грай ноти по черзі, підсвічена клавіша - наступна.`, play: s.steps.slice(i, j), say: s.say && s.say.slice(i, j), flats: !!s.flats, beats: s.beats && s.beats.slice(i, j), bpm: Math.round((s.bpm || 80) * 0.6) });
     return window.Screens.runner(el, [{ title: s.name, kicker: 'Пісня', steps: parts }], { back: 'songs', backText: 'До пісень', endTitle: 'Пісню зіграно!', finText: 'До пісень', finGo: 'songs' });
   };
 })();

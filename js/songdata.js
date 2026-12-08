@@ -10,7 +10,10 @@
   const BASS = { Cm: 'C3', C: 'C3', Gm: 'G2', G: 'G2', Fm: 'F2', F: 'F2', G7: 'G2' };
   const NOTE = { Cm: 'До мінор: Соль - До - Мі♭', C: 'До мажор: Соль - До - Мі', Gm: 'Соль мінор: Соль - Сі♭ - Ре', G: 'Соль мажор: Соль - Сі - Ре',
     Fm: 'Фа мінор: Ля♭ - До - Фа', F: 'Фа мажор: Ля - До - Фа', G7: 'Соль септакорд: Соль - Сі - Фа' };
-  const MC = 'https://mychords.net/en/miyagi/';
+  // Що написати над клавіатурою: назва акорду і клавіші правої руки.
+  const SAY = {}; for (const c in NOTE) SAY[c] = c + ': ' + NOTE[c].split(': ')[1].replace(/ - /g, ' + ');
+  const BASS_NAME = { C3: 'До', G2: 'Соль', F2: 'Фа' };
+  const MC ='https://mychords.net/en/miyagi/';
   // [id, назва, виконавець, сторінка, коло акордів, примітка]
   const LIST = [
     ['mg-sunshine', 'Sunshine', 'MiyaGi', MC + '96067-miyagi-sunshine.html', ['Gm', 'C'], 'На сайті вся пісня на двох акордах.'],
@@ -26,16 +29,17 @@
   ];
   const songs = LIST.map(([id, name, by, url, loop, note]) => {
     const uniq = [...new Set(loop)];
-    const steps = [], beats = [];
-    for (let k = 0; k < 2; k++) for (const c of loop) { steps.push(V[c]); beats.push(4); }      // коло акордів двічі, по 4 долі
-    for (const c of loop) { steps.push(BASS[c], V[c]); beats.push(1, 3); }                          // з басом лівою рукою
+    const steps = [], beats = [], say = [];
+    for (let k = 0; k < 2; k++) for (const c of loop) { steps.push(V[c]); beats.push(4); say.push(SAY[c]); }      // коло акордів двічі, по 4 долі
+    for (const c of loop) { steps.push(BASS[c], V[c]); beats.push(1, 3); say.push('бас ' + BASS_NAME[BASS[c]] + ' лівою рукою', SAY[c]); } // з басом
     return {
-      id, name: `${name} - ${by}`, group: 'MiyaGi (акорди)', chords: loop, bpm: 70, steps, beats,
+      id, name: `${name} - ${by}`, group: 'MiyaGi (акорди)', chords: loop, bpm: 70, steps, beats, say, flats: true, split: loop.length * 2,
+      find: `MiyaGi ${name}`,
       src: ['MyChords: «' + name + '»', url],
       intro: `Акорди по колу: <b>${loop.join(' – ')}</b>. ${note}<br>${uniq.map(c => NOTE[c]).join(' · ')}.<br><span class="mut">Спершу коло двічі правою рукою (кожен акорд тримай 4 долі), потім ліва рука додає бас перед кожним акордом. Мелодії тут немає: це супровід, під який можна співати чи грати разом із записом. Акорди підібрали слухачі, а не автори, тому послухай оригінал і довіряй слуху.</span>`,
       setup: { tone: 207, sus: true, bpm: 0, note: 'Для акордів пасує м\'який тембр «PAD» (207 або 221) чи фортепіано (001).' }
     };
   });
-  const api = { V, BASS, LIST, songs };
+  const api = { V, BASS, SAY, LIST, songs };
   if (typeof module !== 'undefined') module.exports = api; else root.SongData = api;
 })(typeof window !== 'undefined' ? window : globalThis);

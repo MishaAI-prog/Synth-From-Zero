@@ -29,7 +29,7 @@
     const pos = {}; whites.forEach((n, i) => { pos[n] = i * W; });
     let h = '';
     for (const n of whites) h += `<div class="k w" data-n="${n}" style="left:${pos[n]}%;width:${W}%"><span class="fn"></span><span class="lb">${o.labels === false ? '' : N.name(n)}${n === 60 ? '<i>середнє</i>' : ''}</span></div>`;
-    for (let n = lo; n <= hi; n++) if (N.black(n)) h += `<div class="k b" data-n="${n}" style="left:${pos[n - 1] + W * 0.66}%;width:${W * 0.68}%"><span class="fn"></span></div>`;
+    for (let n = lo; n <= hi; n++) if (N.black(n)) h += `<div class="k b" data-n="${n}" style="left:${pos[n - 1] + W * 0.66}%;width:${W * 0.68}%"><span class="fn"></span><span class="lb"></span></div>`;
     el.classList.add('kbd'); el.innerHTML = h;
     const key = n => el.querySelector(`[data-n="${n}"]`);
     // натискання мишкою/пальцем - лише тест
@@ -45,6 +45,9 @@
       clear(cls) { el.querySelectorAll('.' + cls).forEach(k => k.classList.remove(cls)); },
       finger(n, f) { const k = key(n); if (k) k.querySelector('.fn').textContent = f == null ? '' : f; },
       fingersClear() { el.querySelectorAll('.fn').forEach(x => { x.textContent = ''; }); },
+      // назва на чорній клавіші (показуємо лише на тій, яку треба натиснути)
+      blabel(n, t) { const k = key(n); if (k && k.classList.contains('b')) k.querySelector('.lb').textContent = t; },
+      blabelsClear() { el.querySelectorAll('.k.b .lb').forEach(x => { x.textContent = ''; }); },
       flash(n, cls, ms = 400) { const k = key(n); if (!k) return; k.classList.add(cls); setTimeout(() => k.classList.remove(cls), ms); },
       destroy: off
     };
