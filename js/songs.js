@@ -146,13 +146,14 @@
             });
           }
           const bpm = Math.round((s.bpm || 80) * +$('lsSp').value);
+          const tone = Object.assign({}, s.setup, st.setups[s.id]).tone, voice = tone >= 43 && tone <= 60 ? 'organ' : tone === 38 ? 'box' : 'piano';
           window.Sound.play(steps, s.beats, bpm, i => {
             if (!$('lsKb')) return window.Sound.stop();
             kb.clear('next'); kb.blabelsClear();
             if (i < 0) return end();
             (Array.isArray(steps[i]) ? steps[i] : [steps[i]]).forEach(n => { kb.mark(n, 'next'); kb.blabel(n, nm(n)); });
             $('lsNow').innerHTML = `Звучить: <b>${esc(say(i))}</b> · ${i + 1} з ${steps.length}`;
-          });
+          }, voice);
         };
       };
       return draw();
