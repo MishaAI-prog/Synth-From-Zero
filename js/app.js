@@ -65,15 +65,17 @@
   const updNow = () => { St.save(); St.flush(); setTimeout(() => location.reload(), 300); };
   if (host) {
     document.body.classList.add('host');
+    $('closeB').hidden = $('quitB').hidden = false;
+    $('closeB').onclick = $('quitB').onclick = () => { St.save(); St.flush(); setTimeout(() => host.postMessage('quit'), 200); };
     $('updS').onclick = () => { if (updState === 'updated') return updNow(); asked = true; updState = 'busy'; paint(); host.postMessage('check'); };
     host.addEventListener('message', e => {
       if (e.data === 'updated') { updState = 'updated'; paint(); asked = false; return U.toast('Вийшло оновлення, його вже завантажено. Натисни «Оновити зараз» у меню зліва (або F5).', 15000); }
       if (e.data === 'latest' || e.data === 'offline' || e.data === 'dev') { updState = e.data; paint(); if (asked) U.toast(updText[e.data], 6000); asked = false; return; }
-      if (e.data === 'full-on' || e.data === 'full-off') $('fullB').lastElementChild.textContent = e.data === 'full-on' ? 'Вийти з повного екрана (F11)' : 'На весь екран (F11)';
+      if (e.data === 'full-on' || e.data === 'full-off') document.body.classList.toggle('full', e.data === 'full-on'), $('fullB').lastElementChild.textContent = e.data === 'full-on' ? 'Вийти з повного екрана (F11)' : 'На весь екран (F11)';
     });
   } else $('updS').hidden = true;
   $('fullB').onclick = () => { if (host) host.postMessage('full'); else if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
-  if (!host) addEventListener('keydown', e => { if (e.key === 'F11') { e.preventDefault(); $('fullB').click(); } });
+  addEventListener('keydown', e => { if (e.key === 'F11') { e.preventDefault(); $('fullB').click(); } });
 
   // Екран не гасне, поки програма відкрита й видима (корисно на телефоні). Коли програму сховати чи закрити, телефон знову керує екраном сам.
   let lock = null;

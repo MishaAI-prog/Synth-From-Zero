@@ -51,6 +51,7 @@ nav button.on{background:var(--s3)}nav button:hover,.side2 button:hover{backgrou
 body.hear .led{background:var(--ok)}body.testing .led{background:var(--blue)}.led.blink{background:var(--amb)!important;box-shadow:0 0 12px var(--amb)}
 #earT{font-size:14.5px}
 #tstB.on{border-color:var(--blue);color:var(--blue)}
+.closeB{display:none}body.host.full .closeB{display:inline-block}
 .menuB{display:none;font-size:20px;padding:6px 12px}
 main{padding:28px var(--gut) 60px;max-width:1150px;width:100%}
 .card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;margin:16px 0;box-shadow:var(--sh)}

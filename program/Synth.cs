@@ -26,7 +26,8 @@ class Synth : Form {
         Text = Title; BackColor = Color.FromArgb(18, 18, 18); StartPosition = FormStartPosition.CenterScreen;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Rectangle a = Screen.PrimaryScreen.WorkingArea; Size = new Size(Math.Min(1400, a.Width), Math.Min(900, a.Height)); MinimumSize = new Size(420, 500); KeyPreview = true;
-        WindowState = FormWindowState.Maximized;
+        // Одразу на весь екран; вийти: F11 або кнопка зліва. Закрити: «✕ Закрити» вгорі або Alt+F4.
+        full = true; FormBorderStyle = FormBorderStyle.None; WindowState = FormWindowState.Maximized;
         web.Dock = DockStyle.Fill; web.DefaultBackgroundColor = BackColor; Controls.Add(web);
     }
 
