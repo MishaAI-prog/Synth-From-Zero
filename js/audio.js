@@ -9,8 +9,8 @@
   const script = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(Error('Не вдалося завантажити ' + src)); document.head.appendChild(s); });
   function load() {
     if (!ready) ready = (async () => {
-      if (!(window.tf && window.tf.loadGraphModel)) await script('vendor/tf.min.js?v=21');
-      if (!window.BasicPitchNotes) await script('vendor/basic-pitch/notes.js?v=21');
+      if (!(window.tf && window.tf.loadGraphModel)) await script('vendor/tf.min.js?v=22');
+      if (!window.BasicPitchNotes) await script('vendor/basic-pitch/notes.js?v=22');
       try { await tf.setBackend('webgl'); } catch (e) { await tf.setBackend('cpu'); }
       await tf.ready();
       return tf.loadGraphModel('vendor/basic-pitch/model.json');
