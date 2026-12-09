@@ -170,6 +170,9 @@
     gnossienne: [4, -1, 'F2 F2 F2 F2 F2 F2 C3 F2 F3 F2 F2 F2 F2 F2 F2 C3 F2 F3 A#2 A#2 F2 F2 A#2 A#2 F2 F2 F2 F2 F2 F2 F2 F2 F2 F2 F2 F2 F2 F2 A#2 A#2 F2 F2 A#2 A#2 F2 F2 F2 F2 F2 F2 F2 F2 F2 F2 A#2 A#2 F2 F2 A#2 A#2 F2 F2 F2 F2 F2 F2 F2 F2 F2 F2 F2 F2 F2 F2 A#2 A#2 F2 F2 A#2 A#2 F2 F2'], // бас - нижній голос із запису Mutopia; перша нота - на другій долі такту
     anthem: [4, 0, 'G2 G2 E2 E3 G2 G2 E2 E2 D#3 E2 E2 G2 D#3 E2 E2 E3 G2 D3 E3 G2 G2 D3 E2 E3 G2 D3 E3 G2 G2 D3 E2 E3'] // бас - партія басу того ж MIDI-файлу з Commons
   };
+  // Супровід для «Послухати»: акорд на кожен такт [долей у такті, затакт, акорди]. Програма грає бас на «раз» і акорди.
+  const HARM = { ghostwaltz: [3, 0, 'Dm Dm Bb A Dm Dm Gm A Gm Dm Bb A Dm Gm A Dm Dm Eb Dm Eb Bb Gm A7 A Dm Eb C#dim Dm Gm A7 Dm Dm Dm Dm A Dm'] };
+  songs.forEach(sg => { if (HARM[sg.id]) sg.harm = HARM[sg.id]; });
   const VOICES = { ghostwaltz: [[0, 'box'], [42, 'organ'], [81, 'box']] };
   songs.forEach(sg => { if (VOICES[sg.id]) { sg.voices = VOICES[sg.id]; sg.own = true; } });
   songs.forEach(sg => {

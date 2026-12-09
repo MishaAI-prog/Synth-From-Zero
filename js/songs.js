@@ -172,6 +172,33 @@
           const tone = Object.assign({}, s.setup, st.setups[s.id]).tone, byTone = tone >= 43 && tone <= 60 ? 'organ' : tone === 38 ? 'box' : 'piano';
           // Пісня з кількома частинами різним звуком (s.voices: [[з якого кроку, голос]]) - звук міняється сам.
           const voice = s.voices ? (i => { let v = byTone; s.voices.forEach(([from, w]) => { if (i >= from) v = w; }); return v; }) : byTone;
+          if (s.harm) {
+            // З супроводом: глибокий бас органу на «раз», акорди - легкими дзвіночками у частинах скриньки
+            // і довгим темним органом в органній частині. Усе - через «залу» з луною.
+            const vAt = typeof voice === 'function' ? voice : () => voice, mel = N.seq(s.steps), ev = [];
+            let t = 0; const at = mel.map((_, i) => { const x = t; t += s.beats[i]; return x; }), total = t;
+            mel.forEach((m, i) => { const v = vAt(i); ev.push({ t: at[i], n: Array.isArray(m) ? m : [m], d: s.beats[i] * (v === 'organ' ? 0.97 : 0.9), v: v === 'organ' ? 0.55 : 0.5, voice: v, mark: i }); });
+            const [bar, pick, list] = s.harm, ROOT = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+            list.split(' ').forEach((ch, k) => {
+              const m = /^([A-G])([#b]?)(m|7|dim)?$/.exec(ch); if (!m) return;
+              const root = ROOT[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0), iv = m[3] === 'm' ? [0, 3, 7] : m[3] === '7' ? [0, 4, 7, 10] : m[3] === 'dim' ? [0, 3, 6, 9] : [0, 4, 7];
+              const t0 = pick + k * bar; if (t0 >= total) return;
+              const near = mel.findIndex((_, i) => at[i] + s.beats[i] > t0), v = vAt(Math.max(0, near));
+              const bass = 36 + ((root + 12) % 12), low = bass < 38 ? bass + 12 : bass; // бас в октаві «до великої»
+              const chord = iv.map(x => 48 + ((root + x + 12) % 12)).map(n => n < 50 ? n + 12 : n).sort((a, b) => a - b);
+              ev.push({ t: t0, n: [low, low + 12], d: bar * 0.98, v: 0.22, voice: 'organ' });
+              if (v === 'organ') ev.push({ t: t0, n: chord, d: bar * 0.98, v: 0.16, voice: 'organ' });
+              else for (let j = 1; j < bar; j++) ev.push({ t: t0 + j, n: chord.map(n => n + 12), d: 0.9, v: 0.14, voice: 'box' });
+            });
+            ev.sort((a, b) => a.t - b.t);
+            return window.Sound.playEvents(ev, total, bpm, i => {
+              if (!$('lsKb')) return window.Sound.stop();
+              kb.clear('next'); kb.blabelsClear();
+              if (i < 0) return end();
+              (Array.isArray(steps[i]) ? steps[i] : [steps[i]]).forEach(n => { kb.mark(n, 'next'); kb.blabel(n, nm(n)); });
+              $('lsNow').innerHTML = `Звучить: <b>${esc(say(i))}</b> з супроводом · ${i + 1} з ${steps.length}`;
+            }, 0.45);
+          }
           window.Sound.play(steps, s.beats, bpm, i => {
             if (!$('lsKb')) return window.Sound.stop();
             kb.clear('next'); kb.blabelsClear();
