@@ -17,6 +17,13 @@
   }
 
   // ---------- Сьогодні ----------
+  // Серія днів: останні 7 днів кружечками (заповнений - того дня грала на синтезаторі).
+  const weekRow = streak => {
+    const DN = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+    const dots = [6, 5, 4, 3, 2, 1, 0].map(i => { const d = new Date(); d.setDate(d.getDate() - i); const on = (st.days[St.day(i)] || 0) > 0; return `<i class="${on ? 'on' : ''}" title="${St.day(i)}">${DN[d.getDay()]}</i>`; }).join('');
+    const stars = Object.values(st.stars || {}).reduce((a, b) => a + b, 0);
+    return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div><b>${streak > 1 ? '🔥 ' + streak + ' дн. поспіль' : streak === 1 ? '🔥 Сьогодні граєш' : 'Пограй сьогодні, щоб почати серію'}</b><div class="week">${dots}</div></div>${stars ? `<div class="mut">Зірочок за пісні: <span class="stars">★</span> <b>${stars}</b></div>` : ''}</div></div>`;
+  };
   U.screens.today = el => {
     const nx = nextLesson(), due = dueList(), mins = Math.round((st.days[St.day()] || 0) / 60), streak = St.streak();
     const fresh = !Object.keys(st.done).length && !st.placed;
@@ -24,6 +31,7 @@
       <p class="eyebrow">Сьогодні</p>
       <h2>${st.myName ? 'Привіт, ' + esc(st.myName) + '!' : 'Привіт!'}</h2>${window.Winter ? Winter.line() : ''}
       <p class="mut">${mins ? `Сьогодні вже ${mins} хв гри.` : 'Сьогодні ще не грала.'} ${streak > 1 ? `Днів поспіль: <b>${streak}</b>.` : ''}</p>
+      ${weekRow(streak)}
       ${M.status !== 'ok' && !M.test && $('inapp').hidden ? `<div class="card warn-card"><b>Я поки не чую синтезатор.</b> Під'єднай його USB-кабелем, увімкни й натисни «Увімкнути слух» угорі. <button class="ghost" id="howC">Як підключити</button></div>` : ''}
       ${window.Backup && Backup.due() ? `<div class="card"><b>Збережи копію прогресу.</b> Минув тиждень або більше. Якщо дані браузера очистяться, копія все поверне. <div class="row"><button class="main" id="bkNow">${navigator.canShare ? 'Надіслати собі копію' : 'Зберегти копію у файл'}</button></div></div>` : ''}
       ${fresh ? `

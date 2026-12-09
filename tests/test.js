@@ -70,6 +70,7 @@ t('готові пісні - ноти на клавіатурі, кроків с
   const sh = D.songs.find(s => s.id === 'shchedryk'), ns = N.seq(sh.steps);
   assert.deepStrictEqual(ns.slice(0, 4).map(N.name), ['До', 'Сі', 'До', 'Ля']); // мотив «щед-рик»
   assert.strictEqual(sh.beats.reduce((a, b) => a + b, 0) % 3, 0); // розмір 3/4: ціле число тактів
+  for (const s of D.songs.filter(x => x.both)) { const b = N.seq(s.both); assert.strictEqual(b.length, s.beats.length, s.id + ' бас'); b.flat().forEach(x => assert.ok(N.fits(x), s.id + ' бас')); }
   const C = require('../js/course.js'); // пісні, які курс радить після уроку, справді існують
   C.L.forEach(l => (l.songs || []).forEach(id => assert.ok(D.songs.some(s => s.id === id), l.id + ': ' + id)));
   C.L.forEach(l => l.steps.filter(s => s.beats).forEach(s => assert.strictEqual(s.beats.length, s.play.length, l.id)));

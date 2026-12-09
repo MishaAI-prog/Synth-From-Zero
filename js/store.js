@@ -14,6 +14,9 @@
     placed: '',   // з якого уроку почала після перевірки рівня
     songs: [],    // її пісні: { id, name, steps, beats, bpm }
     setups: {},   // налаштування синтезатора до пісні: id -> { tone, sus, bpm, note }
+    hands: {},    // пісня -> 'both' (обидві руки) | 'right'
+    stars: {},    // пісня (або 'пісня:both') -> найкраще: 1-3 зірочки
+    rec: {},      // пісня -> останній запис її гри: [[1 натиснула | 0 відпустила, нота, мс від початку, сила], ...]
     theme: 'dark', seen: false, newsSeen: '', labels: true, ny: true, lastBak: '', vol: 0.5, t: 0, myName: ''
   });
   const st = blank();
