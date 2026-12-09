@@ -169,7 +169,9 @@
             });
           }
           const bpm = Math.round((s.bpm || 80) * +$('lsSp').value);
-          const tone = Object.assign({}, s.setup, st.setups[s.id]).tone, voice = tone >= 43 && tone <= 60 ? 'organ' : tone === 38 ? 'box' : 'piano';
+          const tone = Object.assign({}, s.setup, st.setups[s.id]).tone, byTone = tone >= 43 && tone <= 60 ? 'organ' : tone === 38 ? 'box' : 'piano';
+          // Пісня з кількома частинами різним звуком (s.voices: [[з якого кроку, голос]]) - звук міняється сам.
+          const voice = s.voices ? (i => { let v = byTone; s.voices.forEach(([from, w]) => { if (i >= from) v = w; }); return v; }) : byTone;
           window.Sound.play(steps, s.beats, bpm, i => {
             if (!$('lsKb')) return window.Sound.stop();
             kb.clear('next'); kb.blabelsClear();

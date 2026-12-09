@@ -36,16 +36,18 @@
     if (!hall) { const len = Math.round(c.sampleRate * 2.6); hall = c.createBuffer(2, len, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = hall.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); } }
     const cv = c.createConvolver(); cv.buffer = hall; return cv;
   };
+  // voice - голос для всієї пісні ('piano' | 'organ' | 'box') або функція i => голос кроку i (звук міняється посеред пісні).
   function play(steps, beats, bpm = 80, onStep, voice = 'piano') {
     stop(); const c = ctx(), b = 60 / bpm, t0 = c.currentTime + 0.08, my = c.createGain(); my.connect(master); bus = my;
-    if (voice === 'organ') { const cv = reverb(c), wet = c.createGain(); wet.gain.value = 0.35; my.connect(cv); cv.connect(wet); wet.connect(master); my._wet = wet; }
+    const vAt = typeof voice === 'function' ? voice : () => voice;
+    if (typeof voice === 'function' || voice === 'organ' || voice === 'box') { const cv = reverb(c), wet = c.createGain(); wet.gain.value = voice === 'box' ? 0.3 : 0.35; my.connect(cv); cv.connect(wet); wet.connect(master); my._wet = wet; }
     const at = []; let x = 0; steps.forEach((s, i) => { at.push(x); x += ((beats && beats[i]) || 1) * b; });
     let i = 0;
     const pump = () => {
       if (bus !== my) return;
       while (i < steps.length && t0 + at[i] < c.currentTime + 1.5) {
         const s = steps[i], d = (beats && beats[i]) || 1, chord = Array.isArray(s);
-        (chord ? s : [s]).forEach(n => note(n, t0 + at[i] - c.currentTime, d * b * (voice === 'organ' ? 0.97 : 0.9), chord ? 0.3 : 0.5, my, voice));
+        const v = vAt(i); (chord ? s : [s]).forEach(n => note(n, t0 + at[i] - c.currentTime, d * b * (v === 'organ' ? 0.97 : 0.9), chord ? 0.3 : 0.5, my, v));
         if (onStep) { const k = i; timers.push(setTimeout(() => bus === my && onStep(k), Math.max(0, (t0 + at[k] - c.currentTime) * 1000))); }
         i++;
       }
