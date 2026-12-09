@@ -125,10 +125,44 @@
     const s = all().find(x => x.id === id); if (!s) return U.go('songs');
     if (go !== 'play') {
       const handsRow = () => s.both ? `<div class="card"><h3>Якими руками грати</h3><div class="row"><label class="chk"><input type="radio" name="hands" value="right" ${both(s) ? '' : 'checked'}> Лише права рука (мелодія)</label><label class="chk"><input type="radio" name="hands" value="both" ${both(s) ? 'checked' : ''}> Обидві руки: мелодія + бас</label></div><p class="mut small">${esc(s.bassNote || '')} Спершу вивчи мелодію правою, потім додай ліву.</p></div>` : '';
+      // Як грати з автосупроводом синтезатора: кнопки з інструкції й акорди по тактах із s.harm. Програма лише підказує.
+      const CH = { Dm: 'D F A', Gm: 'G B♭ D', A: 'A C# E', A7: 'A C# E G', Bb: 'B♭ D F', Eb: 'E♭ G B♭', 'C#dim': 'C# E G', C: 'C E G', Am: 'A C E', F: 'F A C', G: 'G B D', Em: 'E G B', E: 'E G# B', D: 'D F# A' };
+      const nice = c => esc(c.replace('Bb', 'B♭').replace('Eb', 'E♭'));
+      const acmpRow = () => {
+        if (!s.acmp || !s.harm) return '';
+        const [bar, , list] = s.harm, chords = list.split(' '), parts = s.acmp.parts || [[0, '']];
+        const rows = parts.map(([from, title], k) => {
+          const to = k + 1 < parts.length ? parts[k + 1][0] : chords.length, cells = [];
+          for (let i = from; i < to; i += 4) cells.push(chords.slice(i, Math.min(i + 4, to)).map(nice).join(' · '));
+          return `<p><b>${esc(title)}</b> (такти ${from + 1}–${to}):<br>${cells.join(' &nbsp;|&nbsp; ')}</p>`;
+        }).join('');
+        const used = [...new Set(chords)].filter(c => CH[c]);
+        return `<div class="card"><h3>🎹 Грати з автосупроводом синтезатора</h3>
+          <p>Синтезатор може сам грати бас, акорди й барабани в ритмі вальсу. Ти лівою рукою береш лише один акорд на такт, а правою граєш мелодію.</p>
+          <ol>
+            <li>Натисни <b>HOME</b>, потім <b>RHYTHM</b>. Коліщатком вибери ритм <b>${esc(s.acmp.rhythm)} ${esc(s.acmp.name)}</b>.</li>
+            <li>Темп: на тому ж екрані натисни <b>TEMPO</b> і коліщатком постав <b>${s.bpm}</b> (повертайся кнопкою BACK).</li>
+            <li>Натисни <b>ACMP</b>: на екрані з'явиться <b>AC</b>. Тепер ліва частина клавіатури (зона супроводу) - для акордів.</li>
+            <li>Візьми лівою перший акорд: супровід почнеться сам. Або натисни кнопку старт/стоп (▶/■).</li>
+            <li>Міняй акорд на початку кожного такту за списком нижче. Щоб зупинити - знову старт/стоп.</li>
+          </ol>
+          <h3>Акорди по тактах (один акорд = один такт, «раз-два-три»)</h3>
+          ${rows}
+          <h3>Як брати акорд лівою</h3>
+          <p>Якщо в меню <b>FUNCTION → Chord Mode</b> стоїть <b>CASIO CHORD</b>: мажор (A, B♭, E♭) - одна клавіша з цією назвою; мінор (Dm, Gm) - ця клавіша плюс ще одна будь-яка праворуч у зоні супроводу; септакорд (A7) - плюс дві клавіші праворуч.</p>
+          <p>Якщо стоїть <b>Fingered</b> - грай акорд повністю: ${used.map(c => `<b>${nice(c)}</b> = ${CH[c]}`).join(', ')}.</p>
+          <p class="mut small">Чесно: з інструкції не зрозуміло, який режим стоїть на синтезаторі з заводу - глянь на екрані в FUNCTION → Chord Mode. Акорд C#dim (такт 27) у режимі CASIO CHORD, схоже, не взяти: там бери замість нього <b>A7</b> або <b>A</b>, звучить близько.</p>
+          <h3>Якщо барабани заголосні</h3>
+          <p><b>FUNCTION</b> → кнопками-стрілками вибери <b>Rhythm Volume</b> → коліщатком зменш (0…127) → знову <b>FUNCTION</b>. Повернути як було: натисни − і + разом.</p>
+          <p class="mut small">Не перевірено: чи ця гучність зменшує лише барабани, чи весь супровід разом із басом і акордами. І ніхто ще не слухав, як саме звучить ритм ${esc(s.acmp.rhythm)} на синтезаторі - він може бути не такий похмурий, як «Послухати» в програмі. Програма лише підказує: у синтезаторі вона нічого не вмикає й не змінює.</p>
+          <p class="src small mut">Джерело: <a href="https://www.adorama.com/col/productManuals/CSCTS300.pdf" target="_blank" rel="noopener">інструкція Casio CT-S300 (PDF)</a> - ритм і темп EN-24, Rhythm Volume EN-25, ACMP і акорди EN-27…EN-28, список ритмів EN-45.</p>
+        </div>`;
+      };
       const draw = () => {
         el.innerHTML = `<p class="eyebrow">Пісня</p><h2>${esc(s.name)}</h2>${s.find ? `<div class="card"><h3>🎧 Грати разом з оригіналом</h3><p>Натисни кнопку: пісня відкриється на YouTube у браузері. Увімкни її там, повернись у програму (клавіші <b>Alt + Tab</b>) і грай акорди разом із записом. Підсвічені клавіші й «Натисни: …» підкажуть, що грати.</p><div class="row"><a class="btn main" href="${esc('https://www.youtube.com/results?search_query=' + encodeURIComponent(s.find + ' official'))}" target="_blank" rel="noopener">▶ Увімкнути оригінал (YouTube)</a></div><p class="mut small">Відкриється пошук YouTube: вибери відео самого виконавця (офіційне). Програма запис не скачує і не чує: звук іде з браузера. Якщо акорди під запис звучать фальшиво, напиши, яка пісня.</p></div>` : ''}${s.audio ? '<div class="card warn-card"><p><b>Ноти виписала програма з аудіо.</b> Можуть бути помилки: зайві або пропущені ноти. Спершу натисни «Послухати всю пісню» нижче й порівняй з оригіналом.</p></div>' : ''}${s.own ? '<p class="mut small">Власна вправа програми: мелодію й акорди склали ми, це не чужа пісня.</p>' : ''}${s.intro ? `<div class="card"><p>${s.intro}</p>${s.find ? `<p><b>Ноти мелодії й MIDI цієї пісні:</b></p><div class="row">${findLinks(s.find)}</div>${FIND_NOTE}` : ''}${s.src ? `<p class="src small mut">Джерело акордів: <a href="${esc(s.src[1])}" target="_blank" rel="noopener">${esc(s.src[0])}</a></p>` : ''}</div>` : ''}
           ${window.Setup.card(s.id, s.setup)}
           ${handsRow()}
+          ${acmpRow()}
           ${(st.rec || {})[s.id] ? `<div class="card"><h3>🎙 Мій останній запис</h3><p class="mut small">Як ти зіграла цю пісню минулого разу (звуком програми). Порівняй зі зразком нижче.</p><div class="row"><button id="recGo">▶ Послухати, як я зіграла</button></div></div>` : ''}
           <div class="row"><button class="main big" id="sgGo">Почати</button><button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
           <div class="card"><h3>Як має звучати</h3>
