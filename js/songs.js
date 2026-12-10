@@ -109,6 +109,18 @@
         <div class="row" id="fl">${findLinks('')}</div>
         ${FIND_NOTE}</div>
       ${list.length ? [...new Set(list.map(s => s.group || (s.base ? 'Вправи програми' : 'Додала сама')))].map(g => `<h3 class="sgH">${esc(g)}</h3><ul class="songs">${list.filter(s => (s.group || (s.base ? 'Вправи програми' : 'Додала сама')) === g).map(s => `<li><button data-s="${esc(s.id)}" class="b2">${esc(s.name)}${starTxt(s.id)}<small>${s.chords ? esc(s.chords.join(' – ')) : s.steps.length + ' кроків'}${s.own ? ' · вправа програми' : s.base ? '' : s.audio ? ' · виписано з аудіо' : ' · додала сама'}</small></button>${s.base ? '' : `<button class="ghost small" data-del="${esc(s.id)}">Видалити</button>`}</li>`).join('')}</ul>`).join('') : '<p class="mut">Пісень поки немає.</p>'}`;
+    // пошук угорі, а картки «додати пісню» й «де знайти ноти» - під списком
+    const h2 = el.querySelector('h2'), moved = [...el.children].filter(x => x !== h2 && !x.classList.contains('eyebrow') && !x.classList.contains('sgH') && !x.classList.contains('songs'));
+    const addH = document.createElement('h3'); addH.className = 'sgH'; addH.textContent = 'Додати свою пісню'; el.append(addH); moved.forEach(x => el.append(x));
+    h2.insertAdjacentHTML('afterend', '<div class="row"><input id="sgQ" type="search" placeholder="🔎 Знайти пісню за назвою…" maxlength="40" style="flex:1;min-width:12em"></div><p id="sgNone" class="mut" hidden>Нічого не знайшлося.</p>');
+    $('sgQ').oninput = () => {
+      const q = $('sgQ').value.trim().toLowerCase(); let any = false;
+      el.querySelectorAll('ul.songs').forEach(ul => {
+        let vis = 0; ul.querySelectorAll('li').forEach(li => { const on = !q || li.textContent.toLowerCase().includes(q); li.hidden = !on; if (on) vis++; });
+        ul.hidden = !vis; const hd = ul.previousElementSibling; if (hd && hd.classList.contains('sgH')) hd.hidden = !vis; if (vis) any = true;
+      });
+      $('sgNone').hidden = any;
+    };
     $('mf').onchange = () => { const f = $('mf').files[0]; if (f) addFile(f, $('hand').value); };
     $('toSetup').onclick = () => U.go('setup');
     const fl = () => { const q = $('fq').value.trim(); $('fl').innerHTML = findLinks(q); $('fl').querySelectorAll('a').forEach(a => { a.onclick = e => { if (!q) { e.preventDefault(); U.toast('Спершу напиши назву пісні.'); $('fq').focus(); } }; }); };
@@ -123,6 +135,7 @@
   // Пісня: спершу налаштування синтезатора, потім кроки по 8 нот.
   U.screens.song = (el, id, go) => {
     const s = all().find(x => x.id === id); if (!s) return U.go('songs');
+    if (st.ui.last !== s.id) { st.ui.last = s.id; St.save(); }
     if (go !== 'play') {
       const handsRow = () => s.both ? `<div class="card"><h3>Якими руками грати</h3><div class="row"><label class="chk"><input type="radio" name="hands" value="right" ${both(s) ? '' : 'checked'}> Лише права рука (мелодія)</label><label class="chk"><input type="radio" name="hands" value="both" ${both(s) ? 'checked' : ''}> Обидві руки: мелодія + бас</label></div><p class="mut small">${esc(s.bassNote || '')} Спершу вивчи мелодію правою, потім додай ліву.</p></div>` : '';
       // Як грати з автосупроводом синтезатора: кнопки з інструкції й акорди по тактах із s.harm. Програма лише підказує.
@@ -137,7 +150,7 @@
           return `<p><b>${esc(title)}</b> (такти ${from + 1}–${to}):<br>${cells.join(' &nbsp;|&nbsp; ')}</p>`;
         }).join('');
         const used = [...new Set(chords)].filter(c => CH[c]);
-        return `<div class="card"><h3>🎹 Грати з автосупроводом синтезатора</h3>
+        return `<details class="card"><summary><h3>🎹 Грати з автосупроводом синтезатора</h3><span class="mut small">натисни, щоб розгорнути</span></summary>
           <p>Синтезатор може сам грати бас, акорди й барабани в ритмі вальсу. Ти лівою рукою береш лише один акорд на такт, а правою граєш мелодію.</p>
           <ol>
             <li>Натисни <b>HOME</b>, потім <b>RHYTHM</b>. Коліщатком вибери ритм <b>${esc(s.acmp.rhythm)} ${esc(s.acmp.name)}</b>.</li>
@@ -156,23 +169,24 @@
           <p><b>FUNCTION</b> → кнопками-стрілками вибери <b>Rhythm Volume</b> → коліщатком зменш (0…127) → знову <b>FUNCTION</b>. Повернути як було: натисни − і + разом.</p>
           <p class="mut small">Не перевірено: чи ця гучність зменшує лише барабани, чи весь супровід разом із басом і акордами. І ніхто ще не слухав, як саме звучить ритм ${esc(s.acmp.rhythm)} на синтезаторі - він може бути не такий похмурий, як «Послухати» в програмі. Програма лише підказує: у синтезаторі вона нічого не вмикає й не змінює.</p>
           <p class="src small mut">Джерело: <a href="https://www.adorama.com/col/productManuals/CSCTS300.pdf" target="_blank" rel="noopener">інструкція Casio CT-S300 (PDF)</a> - ритм і темп EN-24, Rhythm Volume EN-25, ACMP і акорди EN-27…EN-28, список ритмів EN-45.</p>
-        </div>`;
+        </details>`;
       };
       const draw = () => {
         el.innerHTML = `<p class="eyebrow">Пісня</p><h2>${esc(s.name)}</h2>${s.find ? `<div class="card"><h3>🎧 Грати разом з оригіналом</h3><p>Натисни кнопку: пісня відкриється на YouTube у браузері. Увімкни її там, повернись у програму (клавіші <b>Alt + Tab</b>) і грай акорди разом із записом. Підсвічені клавіші й «Натисни: …» підкажуть, що грати.</p><div class="row"><a class="btn main" href="${esc('https://www.youtube.com/results?search_query=' + encodeURIComponent(s.find + ' official'))}" target="_blank" rel="noopener">▶ Увімкнути оригінал (YouTube)</a></div><p class="mut small">Відкриється пошук YouTube: вибери відео самого виконавця (офіційне). Програма запис не скачує і не чує: звук іде з браузера. Якщо акорди під запис звучать фальшиво, напиши, яка пісня.</p></div>` : ''}${s.audio ? '<div class="card warn-card"><p><b>Ноти виписала програма з аудіо.</b> Можуть бути помилки: зайві або пропущені ноти. Спершу натисни «Послухати всю пісню» нижче й порівняй з оригіналом.</p></div>' : ''}${s.own ? '<p class="mut small">Власна вправа програми: мелодію й акорди склали ми, це не чужа пісня.</p>' : ''}${s.intro ? `<div class="card"><p>${s.intro}</p>${s.find ? `<p><b>Ноти мелодії й MIDI цієї пісні:</b></p><div class="row">${findLinks(s.find)}</div>${FIND_NOTE}` : ''}${s.src ? `<p class="src small mut">Джерело акордів: <a href="${esc(s.src[1])}" target="_blank" rel="noopener">${esc(s.src[0])}</a></p>` : ''}</div>` : ''}
+          <div class="row"><button class="main big" id="sgGo">Почати</button><button class="big" id="sgRh">🥁 Грати в ритмі (як гра)</button><button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
+          <div class="card"><h3>Як має звучати</h3>
+            <p class="mut small">Програма зіграє всю пісню через колонки комп'ютера чи телефона й підсвітить клавіші, які звучать. Синтезатор при цьому нічого не грає.${s.seq ? ' Акорди звучать у ритмі пісні з басом (без мелодії). Темп приблизний: увімкни оригінал і підбери число, щоб збігалося.' : ''}</p>
+            <div class="row"><button class="main" id="lsGo" title="Пробіл">▶ Послухати всю пісню</button>
+              ${s.seq ? `<label class="small">Темп: <input id="lsBpm" type="number" min="40" max="160" step="2" value="${s.bpm}" style="width:5em"> ударів/хв</label>` : '<label class="small">Темп: <select id="lsSp"><option value="0.6">повільно</option><option value="1" selected>як у пісні</option></select></label>'}${s.harm ? ' <label class="chk small"><input type="checkbox" id="lsAcc" checked> з супроводом (бас і акорди)</label>' : ''}
+              <span id="lsNow" class="mut small"></span></div>
+            <div id="lsKb"></div></div>
           ${window.Setup.card(s.id, s.setup)}
           ${handsRow()}
           ${acmpRow()}
           ${(st.rec || {})[s.id] ? `<div class="card"><h3>🎙 Мій останній запис</h3><p class="mut small">Як ти зіграла цю пісню минулого разу (звуком програми). Порівняй зі зразком нижче.</p><div class="row"><button id="recGo">▶ Послухати, як я зіграла</button></div></div>` : ''}
-          <div class="row"><button class="main big" id="sgGo">Почати</button><button class="big" id="sgRh">🥁 Грати в ритмі (як гра)</button><button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
-          <div class="card"><h3>Як має звучати</h3>
-            <p class="mut small">Програма зіграє всю пісню через колонки комп'ютера чи телефона й підсвітить клавіші, які звучать. Синтезатор при цьому нічого не грає.${s.seq ? ' Акорди звучать у ритмі пісні з басом (без мелодії). Темп приблизний: увімкни оригінал і підбери число, щоб збігалося.' : ''}</p>
-            <div class="row"><button class="main" id="lsGo">▶ Послухати всю пісню</button>
-              ${s.seq ? `<label class="small">Темп: <input id="lsBpm" type="number" min="40" max="160" step="2" value="${s.bpm}" style="width:5em"> ударів/хв</label>` : '<label class="small">Темп: <select id="lsSp"><option value="0.6">повільно</option><option value="1" selected>як у пісні</option></select></label>'}
-              <span id="lsNow" class="mut small"></span></div>
-            <div id="lsKb"></div></div>
           <div id="sgForm"></div>`;
         listen();
+        document.onkeydown = e => { if (e.code !== 'Space' || !$('lsGo') || /INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName)) return; e.preventDefault(); $('lsGo').click(); };
         if ($('recGo')) $('recGo').onclick = () => playRec(st.rec[s.id], $('recGo'));
         el.querySelectorAll('input[name=hands]').forEach(x => { x.onchange = () => { st.hands = st.hands || {}; st.hands[s.id] = x.value; St.save(); window.Sound.stop(); draw(); }; });
         $('sgGo').onclick = () => U.go('song', s.id, 'play');
@@ -204,13 +218,13 @@
             });
           }
           const bpm = Math.round((s.bpm || 80) * +$('lsSp').value);
-          const tone = Object.assign({}, s.setup, st.setups[s.id]).tone, byTone = tone >= 43 && tone <= 60 ? 'organ' : tone === 38 ? 'box' : 'piano';
+          const tone = Object.assign({}, s.setup, st.setups[s.id]).tone, byTone = tone >= 43 && tone <= 60 ? 'organ' : tone === 38 ? 'box' : tone === 101 || tone === 117 ? 'strings' : 'piano';
           // Пісня з кількома частинами різним звуком (s.voices: [[з якого кроку, голос]]) - звук міняється сам.
           const voice = s.voices ? (i => { let v = byTone; s.voices.forEach(([from, w]) => { if (i >= from) v = w; }); return v; }) : byTone;
-          if (s.harm) {
+          if (s.harm && (!$('lsAcc') || $('lsAcc').checked)) {
             // З супроводом: глибокий бас органу на «раз», акорди - легкими дзвіночками у частинах скриньки
             // і довгим темним органом в органній частині. Усе - через «залу» з луною.
-            const vAt = typeof voice === 'function' ? voice : () => voice, mel = N.seq(s.steps), ev = [];
+            const vAt = typeof voice === 'function' ? voice : () => voice, mel = N.seq(s.steps), ev = [], v0 = vAt(0);
             let t = 0; const at = mel.map((_, i) => { const x = t; t += s.beats[i]; return x; }), total = t;
             mel.forEach((m, i) => { const v = vAt(i); ev.push({ t: at[i], n: Array.isArray(m) ? m : [m], d: s.beats[i] * (v === 'organ' ? 0.97 : 0.9), v: v === 'organ' ? 0.55 : 0.5, voice: v, mark: i }); });
             const [bar, pick, list] = s.harm, ROOT = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -221,9 +235,17 @@
               const near = mel.findIndex((_, i) => at[i] + s.beats[i] > t0), v = vAt(Math.max(0, near));
               const bass = 36 + ((root + 12) % 12), low = bass < 38 ? bass + 12 : bass; // бас в октаві «до великої»
               const chord = iv.map(x => 48 + ((root + x + 12) % 12)).map(n => n < 50 ? n + 12 : n).sort((a, b) => a - b);
-              ev.push({ t: t0, n: [low, low + 12], d: bar * 0.98, v: 0.22, voice: 'organ' });
-              if (v === 'organ') ev.push({ t: t0, n: chord, d: bar * 0.98, v: 0.16, voice: 'organ' });
-              else for (let j = 1; j < bar; j++) ev.push({ t: t0 + j, n: chord.map(n => n + 12), d: 0.9, v: 0.14, voice: 'box' });
+              // Супровід залежить від звуку: орган і струнні - довгий акорд; скринька - дзвіночки на слабкі долі;
+              // фортепіано - бас на «раз», акорд на інші долі (у 4/4 на «три» - ще п'ята нота акорду в басі).
+              if (v === 'piano') {
+                ev.push({ t: t0, n: [low], d: bar >= 4 ? 1.9 : bar * 0.95, v: 0.32, voice: 'piano' });
+                if (bar >= 4) ev.push({ t: t0 + 2, n: [low + iv[2] - (low + iv[2] > 52 ? 12 : 0)], d: 1.9, v: 0.26, voice: 'piano' });
+                for (let j = 1; j < bar; j++) if (bar < 4 || j % 2) ev.push({ t: t0 + j, n: chord, d: 0.85, v: 0.13, voice: 'piano' });
+              } else {
+                ev.push({ t: t0, n: [low, low + 12], d: bar * 0.98, v: 0.22, voice: v === 'strings' ? 'strings' : 'organ' });
+                if (v === 'organ' || v === 'strings') ev.push({ t: t0, n: chord, d: bar * 0.98, v: v === 'strings' ? 0.2 : 0.16, voice: v });
+                else for (let j = 1; j < bar; j++) ev.push({ t: t0 + j, n: chord.map(n => n + 12), d: 0.9, v: 0.14, voice: 'box' });
+              }
             });
             ev.sort((a, b) => a.t - b.t);
             return window.Sound.playEvents(ev, total, bpm, i => {
@@ -232,7 +254,7 @@
               if (i < 0) return end();
               (Array.isArray(steps[i]) ? steps[i] : [steps[i]]).forEach(n => { kb.mark(n, 'next'); kb.blabel(n, nm(n)); });
               $('lsNow').innerHTML = `Звучить: <b>${esc(say(i))}</b> з супроводом · ${i + 1} з ${steps.length}`;
-            }, 0.45);
+            }, v0 === 'piano' ? 0.18 : 0.45);
           }
           window.Sound.play(steps, s.beats, bpm, i => {
             if (!$('lsKb')) return window.Sound.stop();
@@ -243,7 +265,8 @@
           }, voice);
         };
       };
-      return draw();
+      draw();
+      return () => { document.onkeydown = null; };
     }
     const parts = [], SS = stepsOf(s), two = both(s);
     const cuts = s.split ? [0, s.split, SS.length] : [0, SS.length], starts = [];

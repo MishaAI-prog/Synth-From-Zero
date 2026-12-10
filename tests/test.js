@@ -88,6 +88,18 @@ const XML = `<?xml version="1.0"?><!DOCTYPE score-partwise PUBLIC "-//Recordare/
 </measure><measure number="2"><note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><tie type="stop"/><staff>1</staff></note>
 <note><rest/><duration>2</duration><staff>1</staff></note><note><grace/><pitch><step>A</step><octave>4</octave></pitch><staff>1</staff></note>
 <note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><staff>1</staff></note></measure></part></score-partwise>`;
+t('усі файли програми без синтаксичних помилок', () => {
+  const fs = require('fs'), path = require('path');
+  for (const d of ['js', 'engine']) for (const f of fs.readdirSync(path.join(__dirname, '..', d))) if (f.endsWith('.js')) new Function(fs.readFileSync(path.join(__dirname, '..', d, f), 'utf8'));
+});
+t('акорди супроводу: по одному на такт і всі відомі програмі', () => {
+  for (const s of require('../js/songdata.js').songs) {
+    if (!s.harm) continue;
+    const [bar, pick, list] = s.harm, tot = s.beats.reduce((a, b) => a + b, 0), ch = list.split(' ');
+    assert.strictEqual(ch.length, Math.ceil((tot - pick) / bar), s.id + ': акордів не стільки, скільки тактів');
+    ch.forEach(c => assert.ok(c === '-' || /^[A-G][#b]?(m|7|dim)?$/.test(c), s.id + ': незрозумілий акорд ' + c));
+  }
+});
 t('MusicXML: ноти, акорди, дві руки, ліги', () => {
   const m = Mx.parseXml(XML);
   assert.strictEqual(m.bpm, 90); assert.strictEqual(m.name, 'Тест');

@@ -171,7 +171,23 @@
     anthem: [4, 0, 'G2 G2 E2 E3 G2 G2 E2 E2 D#3 E2 E2 G2 D#3 E2 E2 E3 G2 D3 E3 G2 G2 D3 E2 E3 G2 D3 E3 G2 G2 D3 E2 E3'] // бас - партія басу того ж MIDI-файлу з Commons
   };
   // Супровід для «Послухати»: акорд на кожен такт [долей у такті, затакт, акорди]. Програма грає бас на «раз» і акорди.
-  const HARM = { ghostwaltz: [3, 0, 'Dm Dm Bb A Dm Dm Gm A Gm Dm Bb A Dm Gm A Dm Dm Eb Dm Eb Bb Gm A7 A Dm Eb C#dim Dm Gm A7 Dm Dm Dm Dm A Dm'] };
+  // Вальс - акорди склали ми разом із мелодією. Для інших пісень акорди вивела програма з басу (BASS вище) і нот мелодії
+  // в такті (тризвук, що містить басову ноту й найкраще збігається з мелодією), потім вручну поправили
+  // кінцівки фраз. Це проста гармонізація для супроводу, а не акорди з оригінальної партитури. «-» - такт без акорду.
+  const HARM = {
+    ghostwaltz: [3, 0, 'Dm Dm Bb A Dm Dm Gm A Gm Dm Bb A Dm Gm A Dm Dm Eb Dm Eb Bb Gm A7 A Dm Eb C#dim Dm Gm A7 Dm Dm Dm Dm A Dm'],
+    jingle: [4, 0, 'C C C F Dm G G7 C C C C F Dm G G7 C C C C C F C D7 G C C C C F C G7 C'],
+    silentnight: [3, 0, 'C C C C G G C C F F C C F F C C G G7 C C C G7 C C'],
+    ode: [4, 0, 'C G7 C G C G7 C C G C G7 C C G7 C C'],
+    minuet: [3, 0, 'G G C Em Am G D D G G C Em Am G D G'],
+    brahms: [3, 1, 'C C G G G7 G7 G C F C G7 C F C G7 C'],
+    elise: [3, 1, '- Am E Am - Am E Am'],
+    twinkle: [4, 0, 'C F F G C C C C C F F C'],
+    birthday: [3, 1, 'C G G C C F C C'],
+    anthem: [4, 0, 'G G Em Em G G Em Em B7 Em Am G B7 Em Em Em G D7 Am G G D7 Em Em G D7 Am G G D7 Em Em'],
+    funeral: [4, 0, 'Am Am Am Am Am Am Am Am Am Am Am Am Am Am C G Am E G Am Am Am C G Am E G Am Am Am'],
+    mountainking: [4, 0, 'Am - Am C Am - Am C']
+  };
   songs.forEach(sg => { if (HARM[sg.id]) sg.harm = HARM[sg.id]; });
   // Автосупровід CT-S300: номер і назва ритму (інструкція, Rhythm List EN-45) і де починаються частини (номер такту від 0).
   const ACMP = { ghostwaltz: { rhythm: '026', name: 'SLOW WALTZ', parts: [[0, 'Частина 1 (музична скринька)'], [16, 'Частина 2 (орган)'], [32, 'Частина 3 (знову скринька)']] } };

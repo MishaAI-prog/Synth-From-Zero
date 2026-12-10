@@ -45,6 +45,7 @@
         <p>Розминка, ${due.length ? 'повторення, ' : ''}${nx ? 'новий урок: <b>' + esc(nx.title) + '</b>' : 'гра'}.</p>
         <div class="row"><button class="main big" id="start">Почати заняття</button></div>
       </div>`}
+      ${(() => { const L = st.ui && st.ui.last && window.SongList && window.SongList().find(x => x.id === st.ui.last); return L ? `<div class="card"><div class="row"><span class="grow">🎵 Остання пісня: <b>${esc(L.name)}</b></span><button class="main" id="gLast">Продовжити</button><button id="gLastR">🥁 У ритмі</button></div></div>` : ''; })()}
       <div class="grid2">
         <button class="b2" id="gGame">🎹 Гра «Ноти летять»<small>ноти падають на клавіші</small></button>
         <button class="b2" id="gCourse">📖 Курс<small>${C.L.filter(l => done(l.id)).length} з ${C.L.length} уроків</small></button>
@@ -53,6 +54,7 @@
       </div>`;
     const h = $('howC'); if (h) h.onclick = () => U.go('synth');
     if ($('bkNow')) $('bkNow').onclick = async () => { await (navigator.canShare ? Backup.share() : Backup.save()); U.go('today'); };
+    if ($('gLast')) { $('gLast').onclick = () => U.go('song', st.ui.last); $('gLastR').onclick = () => U.go('game', 's-' + st.ui.last, 'r'); }
     if ($('place')) $('place').onclick = () => U.go('place');
     if ($('zero')) $('zero').onclick = () => U.go('lesson', C.L[0].id);
     if ($('start')) $('start').onclick = () => U.go('session');
