@@ -160,3 +160,15 @@ body.drop::after{content:'Відпусти файл нот тут';position:fixe
 
 .stars{color:#f2b33d;letter-spacing:1px;font-size:.9em;white-space:nowrap}.stars.big{font-size:1.8em;letter-spacing:4px}
 .week{display:flex;gap:6px;margin-top:6px}.week i{width:1.6em;height:1.6em;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:.75em;background:rgba(127,127,127,.18)}.week i.on{background:#f2b33d;color:#222}
+
+/* Карта всієї клавіатури (61 клавіша) над намальованими клавішами */
+.kmap{margin:10px 0 -6px}
+.mkeys{position:relative;height:30px}
+.mk{position:absolute;top:0;display:block}
+.mk.mw{height:100%;background:var(--wk);border:1px solid #8a867c;border-radius:0 0 2px 2px;box-sizing:border-box}
+.mk.mb{height:60%;background:var(--bk);z-index:2}
+.mk.mw.mid{box-shadow:inset 0 -5px 0 #e0524a}
+.mk.next{background:var(--next)!important}.mk.down{background:#9fd6ff!important}
+.mframe{position:absolute;top:-3px;bottom:-3px;border:2px solid var(--amb);border-radius:4px;z-index:3;pointer-events:none;box-sizing:border-box}
+.mcap{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--m);margin-top:4px}
+.mcap span:nth-child(2){text-align:center}

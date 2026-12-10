@@ -164,7 +164,7 @@
           ${handsRow()}
           ${acmpRow()}
           ${(st.rec || {})[s.id] ? `<div class="card"><h3>🎙 Мій останній запис</h3><p class="mut small">Як ти зіграла цю пісню минулого разу (звуком програми). Порівняй зі зразком нижче.</p><div class="row"><button id="recGo">▶ Послухати, як я зіграла</button></div></div>` : ''}
-          <div class="row"><button class="main big" id="sgGo">Почати</button><button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
+          <div class="row"><button class="main big" id="sgGo">Почати</button><button class="big" id="sgRh">🥁 Грати в ритмі (як гра)</button><button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
           <div class="card"><h3>Як має звучати</h3>
             <p class="mut small">Програма зіграє всю пісню через колонки комп'ютера чи телефона й підсвітить клавіші, які звучать. Синтезатор при цьому нічого не грає.${s.seq ? ' Акорди звучать у ритмі пісні з басом (без мелодії). Темп приблизний: увімкни оригінал і підбери число, щоб збігалося.' : ''}</p>
             <div class="row"><button class="main" id="lsGo">▶ Послухати всю пісню</button>
@@ -176,6 +176,7 @@
         if ($('recGo')) $('recGo').onclick = () => playRec(st.rec[s.id], $('recGo'));
         el.querySelectorAll('input[name=hands]').forEach(x => { x.onchange = () => { st.hands = st.hands || {}; st.hands[s.id] = x.value; St.save(); window.Sound.stop(); draw(); }; });
         $('sgGo').onclick = () => U.go('song', s.id, 'play');
+        $('sgRh').onclick = () => U.go('game', 's-' + s.id, 'r');
         $('sgEdit').onclick = () => { window.Setup.form($('sgForm'), s.id, s.setup, draw); $('sgForm').scrollIntoView({ behavior: 'smooth' }); };
         $('sgHow').onclick = () => U.go('setup'); $('sgBack').onclick = () => U.go('songs');
       };

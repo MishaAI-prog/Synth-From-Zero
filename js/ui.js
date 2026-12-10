@@ -31,6 +31,22 @@
     for (const n of whites) h += `<div class="k w" data-n="${n}" style="left:${pos[n]}%;width:${W}%"><span class="fn"></span><span class="lb">${o.labels === false ? '' : N.name(n)}${n === 60 ? '<i>середнє</i>' : ''}</span></div>`;
     for (let n = lo; n <= hi; n++) if (N.black(n)) h += `<div class="k b" data-n="${n}" style="left:${pos[n - 1] + W * 0.66}%;width:${W * 0.68}%"><span class="fn"></span><span class="lb"></span></div>`;
     el.classList.add('kbd'); el.innerHTML = h;
+    // Карта всієї клавіатури CT-S300 (61 клавіша, від До великої C2 до До п'ятої C7). Рамка - ділянка, намальована нижче,
+    // жовті - що натискати. Так видно, де на синтезаторі ці клавіші: ліворуч, посередині чи праворуч.
+    const anchor = o.mapBefore || el; let map = anchor.previousElementSibling; if (map && !map.classList.contains('kmap')) map = null;
+    if (o.map === false || (lo <= 36 && hi >= 96)) { if (map) map.remove(); map = null; }
+    else {
+      if (!map) { map = document.createElement('div'); map.className = 'kmap'; anchor.before(map); }
+      const MW = []; for (let n = 36; n <= 96; n++) if (!N.black(n)) MW.push(n);
+      const mw = 100 / MW.length, mp = {}; MW.forEach((n, i) => { mp[n] = i * mw; });
+      let m = '';
+      for (const n of MW) m += `<i class="mk mw${n === 60 ? ' mid' : ''}" data-n="${n}" style="left:${mp[n]}%;width:${mw}%"></i>`;
+      for (let n = 37; n < 96; n++) if (N.black(n)) m += `<i class="mk mb" data-n="${n}" style="left:${mp[n - 1] + mw * 0.62}%;width:${mw * 0.72}%"></i>`;
+      const fl = mp[lo], fr = mp[hi] + mw, side = (fl + fr) / 2 < 38 ? 'ліва частина' : (fl + fr) / 2 > 62 ? 'права частина' : 'середина';
+      m += `<b class="mframe" style="left:${fl}%;width:${fr - fl}%"></b>`;
+      map.innerHTML = `<div class="mkeys">${m}</div><div class="mcap"><span>← ліва</span><span>Уся клавіатура синтезатора (61 клавіша). Рамка - клавіші внизу: <b>${side}</b>. Червона риска - середнє До (C4).</span><span>права →</span></div>`;
+    }
+    const mkey = n => map && map.querySelector(`.mk[data-n="${n}"]`);
     const key = n => el.querySelector(`[data-n="${n}"]`);
     // натискання мишкою/пальцем - лише тест
     let pdown = null;
@@ -38,11 +54,11 @@
     const up = () => { if (pdown !== null) { window.Midi.testRelease(pdown); pdown = null; } };
     el.onpointerup = up; el.onpointerleave = up;
     // живе підсвічування того, що натиснуто
-    const off = window.Midi.listen(e => { if (e.type !== 'on' && e.type !== 'off') return; const k = key(e.n); if (k) k.classList.toggle('down', e.type === 'on'); });
+    const off = window.Midi.listen(e => { if (e.type !== 'on' && e.type !== 'off') return; const k = key(e.n); if (k) k.classList.toggle('down', e.type === 'on'); const q = mkey(e.n); if (q) q.classList.toggle('down', e.type === 'on'); });
     return {
       el,
-      mark(n, cls) { const k = key(n); if (k) k.classList.add(cls); },
-      clear(cls) { el.querySelectorAll('.' + cls).forEach(k => k.classList.remove(cls)); },
+      mark(n, cls) { const k = key(n); if (k) k.classList.add(cls); const q = mkey(n); if (q) q.classList.add(cls); },
+      clear(cls) { el.querySelectorAll('.' + cls).forEach(k => k.classList.remove(cls)); if (map) map.querySelectorAll('.' + cls).forEach(k => k.classList.remove(cls)); },
       finger(n, f) { const k = key(n); if (k) k.querySelector('.fn').textContent = f == null ? '' : f; },
       fingersClear() { el.querySelectorAll('.fn').forEach(x => { x.textContent = ''; }); },
       // назва на чорній клавіші (показуємо лише на тій, яку треба натиснути)

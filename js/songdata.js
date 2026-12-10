@@ -186,6 +186,7 @@
       pos += sg.beats[i];
       return here >= 0 && bass[here] && bass[here] !== '-' ? [bass[here]].concat(st) : st;
     });
+    sg.bar = bar; sg.pick = pick;
     sg.bassNote = 'Ліва рука грає одну низьку ноту на початку кожного такту, разом із нотою мелодії.';
   });
   const api = { songs };
