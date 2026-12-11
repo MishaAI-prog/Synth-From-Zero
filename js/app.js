@@ -53,6 +53,7 @@
     $('newsL').innerHTML = N.slice(0, k).map(one).join('');
   };
   const openNews = fresh => { drawNews(fresh === true); $('news').showModal(); $('news').scrollTop = 0; };
+  $('fbB').onclick = () => U.go('feedback');
   $('newsB').onclick = () => openNews(false);
   $('newsC').onclick = () => $('news').close();
   $('newsX').onclick = () => $('news').close();

@@ -7,6 +7,7 @@
   const screens = {};
   function toast(t, ms = 5000) { const b = $('toast'); b.textContent = t; b.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { b.hidden = true; }, ms); }
   function go(name, arg, arg2) {
+    if (name !== 'feedback') UI.from = { name, arg };
     const c = cleanup; cleanup = null; if (c) try { c(); } catch (e) { console.error(e); }
     window.Sound.stop();
     const nav = { today: 'today', session: 'today', place: 'today', course: 'course', lesson: 'course', game: 'game', tools: 'tools', songs: 'songs', song: 'songs', synth: 'synth', setup: 'synth' }[name];
