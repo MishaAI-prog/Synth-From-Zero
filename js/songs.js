@@ -94,6 +94,21 @@
     const sel = document.getElementById('hand'); addFile(e.dataTransfer.files[0], sel ? sel.value : 'top');
   });
 
+  // Улюблені - завжди найперші, «не цікаві» - в окремому згорнутому списку в самому низу. Зберігається в st.ui.
+  const grp = s => s.group || (s.base ? 'Вправи програми' : 'Додала сама');
+  function listHtml(list) {
+    const fav = st.ui.fav || [], hid = st.ui.hide || [];
+    const li = (s, mode) => `<li><button data-s="${esc(s.id)}" class="b2">${esc(s.name)}${starTxt(s.id)}<small>${s.chords ? esc(s.chords.join(' – ')) : s.steps.length + ' кроків'}${s.own ? ' · вправа програми' : s.base ? '' : s.audio ? ' · виписано з аудіо' : ' · додала сама'}</small></button>` +
+      (mode === 'hid' ? `<button class="ghost small" data-unhide="${esc(s.id)}" title="Повернути в загальний список">↩ Повернути</button>`
+        : `<button class="ghost small favB${mode === 'fav' ? ' on' : ''}" data-fav="${esc(s.id)}" title="${mode === 'fav' ? 'Прибрати з улюблених' : 'В улюблені: буде найпершою'}">${mode === 'fav' ? '★' : '☆'}</button><button class="ghost small" data-hide="${esc(s.id)}" title="Не цікаво: пісня піде в самий низ">🙈</button>`) +
+      (s.base ? '' : `<button class="ghost small" data-del="${esc(s.id)}">Видалити</button>`) + '</li>';
+    const favL = fav.map(id => list.find(s => s.id === id)).filter(Boolean), hidL = list.filter(s => hid.includes(s.id) && !fav.includes(s.id));
+    const rest = list.filter(s => !favL.includes(s) && !hidL.includes(s));
+    return (favL.length ? `<h3 class="sgH">⭐ Улюблені</h3><ul class="songs">${favL.map(s => li(s, 'fav')).join('')}</ul>` : '<p class="mut small sgTip">Натисни ☆ біля пісні, щоб вона завжди була найпершою, або 🙈, щоб прибрати нецікаву в самий низ.</p>') +
+      [...new Set(rest.map(grp))].map(g => `<h3 class="sgH">${esc(g)}</h3><ul class="songs">${rest.filter(s => grp(s) === g).map(s => li(s)).join('')}</ul>`).join('') +
+      (hidL.length ? `<details class="card hidSongs"><summary><h3>🙈 Не цікаві (${hidL.length})</h3></summary><ul class="songs">${hidL.map(s => li(s, 'hid')).join('')}</ul></details>` : '');
+  }
+
   U.screens.songs = el => {
     const list = all();
     el.innerHTML = `<p class="eyebrow">Мої пісні</p><h2>Мої пісні</h2>
@@ -108,16 +123,16 @@
         <div class="row"><input id="fq" placeholder="виконавець і назва пісні" maxlength="80" style="flex:1;min-width:12em"></div>
         <div class="row" id="fl">${findLinks('')}</div>
         ${FIND_NOTE}</div>
-      ${list.length ? [...new Set(list.map(s => s.group || (s.base ? 'Вправи програми' : 'Додала сама')))].map(g => `<h3 class="sgH">${esc(g)}</h3><ul class="songs">${list.filter(s => (s.group || (s.base ? 'Вправи програми' : 'Додала сама')) === g).map(s => `<li><button data-s="${esc(s.id)}" class="b2">${esc(s.name)}${starTxt(s.id)}<small>${s.chords ? esc(s.chords.join(' – ')) : s.steps.length + ' кроків'}${s.own ? ' · вправа програми' : s.base ? '' : s.audio ? ' · виписано з аудіо' : ' · додала сама'}</small></button>${s.base ? '' : `<button class="ghost small" data-del="${esc(s.id)}">Видалити</button>`}</li>`).join('')}</ul>`).join('') : '<p class="mut">Пісень поки немає.</p>'}`;
+      ${list.length ? listHtml(list) : '<p class="mut">Пісень поки немає.</p>'}`;
     // пошук угорі, а картки «додати пісню» й «де знайти ноти» - під списком
-    const h2 = el.querySelector('h2'), moved = [...el.children].filter(x => x !== h2 && !x.classList.contains('eyebrow') && !x.classList.contains('sgH') && !x.classList.contains('songs'));
+    const h2 = el.querySelector('h2'), moved = [...el.children].filter(x => x !== h2 && !x.classList.contains('eyebrow') && !x.classList.contains('sgH') && !x.classList.contains('songs') && !x.classList.contains('hidSongs') && !x.classList.contains('sgTip'));
     const addH = document.createElement('h3'); addH.className = 'sgH'; addH.textContent = 'Додати свою пісню'; el.append(addH); moved.forEach(x => el.append(x));
     h2.insertAdjacentHTML('afterend', '<div class="row"><input id="sgQ" type="search" placeholder="🔎 Знайти пісню за назвою…" maxlength="40" style="flex:1;min-width:12em"></div><p id="sgNone" class="mut" hidden>Нічого не знайшлося.</p>');
     $('sgQ').oninput = () => {
       const q = $('sgQ').value.trim().toLowerCase(); let any = false;
       el.querySelectorAll('ul.songs').forEach(ul => {
         let vis = 0; ul.querySelectorAll('li').forEach(li => { const on = !q || li.textContent.toLowerCase().includes(q); li.hidden = !on; if (on) vis++; });
-        ul.hidden = !vis; const hd = ul.previousElementSibling; if (hd && hd.classList.contains('sgH')) hd.hidden = !vis; if (vis) any = true;
+        ul.hidden = !vis; const dt = ul.closest('details'); if (dt) { dt.hidden = !vis; if (q && vis) dt.open = true; } const hd = ul.previousElementSibling; if (hd && hd.classList.contains('sgH')) hd.hidden = !vis; if (vis) any = true;
       });
       $('sgNone').hidden = any;
     };
@@ -126,6 +141,11 @@
     const fl = () => { const q = $('fq').value.trim(); $('fl').innerHTML = findLinks(q); $('fl').querySelectorAll('a').forEach(a => { a.onclick = e => { if (!q) { e.preventDefault(); U.toast('Спершу напиши назву пісні.'); $('fq').focus(); } }; }); };
     $('fq').oninput = fl; fl();
     el.querySelectorAll('[data-s]').forEach(b => { b.onclick = () => U.go('song', b.dataset.s); });
+    const redraw = () => { const y = scrollY, q = $('sgQ').value; U.screens.songs(el); scrollTo(0, y); if (q) { $('sgQ').value = q; $('sgQ').oninput(); } };
+    const mark = (id, key, on) => { const o = key === 'fav' ? 'hide' : 'fav'; st.ui[key] = (st.ui[key] || []).filter(x => x !== id); if (on) { st.ui[key].unshift(id); st.ui[o] = (st.ui[o] || []).filter(x => x !== id); } St.save(); redraw(); };
+    el.querySelectorAll('[data-fav]').forEach(b => { b.onclick = () => mark(b.dataset.fav, 'fav', !(st.ui.fav || []).includes(b.dataset.fav)); });
+    el.querySelectorAll('[data-hide]').forEach(b => { b.onclick = () => { mark(b.dataset.hide, 'hide', true); U.toast('Пісню прибрано в самий низ, у «Не цікаві». Звідти її можна повернути.'); }; });
+    el.querySelectorAll('[data-unhide]').forEach(b => { b.onclick = () => mark(b.dataset.unhide, 'hide', false); });
     el.querySelectorAll('[data-del]').forEach(b => {
       let armed = false;
       b.onclick = () => { if (!armed) { armed = true; b.textContent = 'Точно видалити?'; return; } st.songs = st.songs.filter(s => s.id !== b.dataset.del); delete st.setups[b.dataset.del]; St.save(); U.go('songs'); };

@@ -175,3 +175,4 @@ body.drop::after{content:'Відпусти файл нот тут';position:fixe
 details.card>summary{cursor:pointer;list-style:none}details.card>summary::-webkit-details-marker{display:none}
 details.card>summary h3{display:inline;margin-right:10px}details.card>summary h3::before{content:"▸ ";color:var(--amb)}details.card[open]>summary h3::before{content:"▾ "}
 .fbp{background:var(--s2);border-radius:12px;padding:12px 14px;user-select:text}
+.favB{font-size:20px;line-height:1;padding:8px 12px}.favB.on{color:var(--amb);border-color:var(--amb)}.hidSongs{opacity:.85}.hidSongs ul{margin-top:12px}
