@@ -22,9 +22,10 @@
         <p class="mut small">Запис почнеться з першої клавіші, яку ти натиснеш. Можна грати обома руками. Довгі паузи (коли ставиш відео на паузу) програма сама скоротить.</p>
         <div id="rcKb"></div></div>
       <div class="card" id="rcSave" hidden><h3>3. Зберегти</h3>
-        <div class="row"><input id="rcName" placeholder="назва пісні" maxlength="60" style="flex:1;min-width:12em" value="${esc(draft.name || '')}"><button id="rcPlay">▶ Послухати запис</button><button class="main" id="rcKeep">💾 Зберегти в «Мої пісні»</button></div>
+        <div class="row"><input id="rcName" placeholder="назва пісні" maxlength="60" style="flex:1;min-width:12em" value="${esc(draft.name || '')}"><button id="rcPlay">▶ Послухати запис</button><label class="small">Темп: <select id="rcSp"></select></label><button class="main" id="rcKeep">💾 Зберегти в «Мої пісні»</button></div>
         <p class="mut small">Пісня збережеться лише на цьому комп'ютері. Посилання на відео збережеться разом із нею, щоб потім відкрити його однією кнопкою.</p></div>`;
     const kb = U.keyboard($('rcKb'), { lo: 36, hi: 96, labels: true });
+    $('rcSp').innerHTML = window.SongPlay.tempoOpts(1);
     const warn = () => { $('rcWarn').innerHTML = M.status !== 'ok' && !M.test ? `<div class="card warn-card"><b>Я поки не чую синтезатор.</b> Під'єднай його USB-кабелем і натисни «Увімкнути слух» угорі. Без цього запис не почується.</div>` : ''; };
     warn();
     const keepDraft = () => { st.ui.recDraft = { url: $('rcUrl').value.trim(), name: $('rcName').value.trim() }; St.save(); };
@@ -65,7 +66,7 @@
     };
     $('rcPlay').onclick = () => {
       const ev = tidy().map(x => ({ t: x.t, n: [x.n], d: x.d, v: 0.4, voice: 'piano' }));
-      window.Sound.playEvents(ev, Math.max(...ev.map(e => e.t + e.d)), 60, null, 0.16);
+      window.Sound.playEvents(ev, Math.max(...ev.map(e => e.t + e.d)), 60 * +$('rcSp').value, null, 0.16);
     };
     $('rcKeep').onclick = () => {
       const notes = tidy(); if (!notes.length) return;

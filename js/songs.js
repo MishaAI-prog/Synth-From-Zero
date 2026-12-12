@@ -15,12 +15,50 @@
   ];
   const U = window.UI, St = window.Store, st = St.st, N = window.Notes, $ = U.$, esc = U.esc;
   const all = () => [...SONGS.map(s => Object.assign({ base: true }, s, { steps: N.seq(s.steps), both: s.both ? N.seq(s.both) : null })), ...st.songs];
-  // Обидві руки (мелодія + бас) чи лише права - для готових пісень, де є бас. Пам'ятаємо вибір для кожної пісні.
-  const both = s => !!(s.both && st.hands && st.hands[s.id] === 'both');
+  // Руки й темп - однакові для «Послухати», навчання та гри; пам'ятаємо для кожної пісні.
+  const TEMPOS = [[0.4, 'дуже повільно'], [0.6, 'повільно'], [0.8, 'трохи повільніше'], [1, 'як у пісні'], [1.2, 'швидше']];
+  const HANDS = { right: 'права', left: 'ліва', both: 'обидві' };
+  const tempoOf = id => (st.ui.tempo || {})[id] || 0.8;
+  const setTempo = (id, v) => { st.ui.tempo = st.ui.tempo || {}; st.ui.tempo[id] = v; St.save(); };
+  const tempoOpts = v => TEMPOS.map(([x, t]) => `<option value="${x}" ${x === v ? 'selected' : ''}>${t}</option>`).join('');
+  const arr = x => Array.isArray(x) ? x : [x], one = a => a.length === 1 ? a[0] : a;
   // Зірочки: ★ - дограла до кінця, ★★ - почуто 70% частин і більше, ★★★ - усі частини почуто.
-  const stars = (id, two) => (st.stars || {})[two ? id + ':both' : id] || 0;
+  const starKey = (id, h) => !h || h === 'right' ? id : id + ':' + h;
+  const stars = (id, h) => (st.stars || {})[starKey(id, h)] || 0;
   const starRow = n => '★'.repeat(n) + '☆'.repeat(3 - n);
-  const starTxt = id => { const a = stars(id), b = stars(id, true); return a || b ? ` <span class="stars" title="Найкращий результат">${a ? starRow(a) : ''}${b ? ' · дві руки ' + starRow(b) : ''}</span>` : ''; };
+  const starTxt = id => { const a = stars(id), b = stars(id, 'left'), c = stars(id, 'both'); return a || b || c ? ` <span class="stars" title="Найкращий результат">${a ? starRow(a) : ''}${b ? ' · ліва ' + starRow(b) : ''}${c ? ' · дві руки ' + starRow(c) : ''}</span>` : ''; };
+  // Кроки, тривалості й ноти пісні для вибраної руки. Записані пісні ділимо по середньому До (C4): нижче - ліва.
+  // Вбудовані: права - мелодія, ліва - бас (з s.both або з акордів s.harm: нижня нота на початку такту).
+  function view(s, hand) {
+    if (s.full && s.full.length) {
+      const all2 = []; for (let i = 0; i < s.full.length; i += 4) all2.push({ n: s.full[i], t: s.full[i + 1], d: s.full[i + 2] });
+      const notes = hand === 'left' ? all2.filter(x => x.n < 60) : hand === 'right' ? all2.filter(x => x.n >= 60) : all2;
+      if (!notes.length) return hand === 'left' ? { steps: [], beats: [], hold: [], full: [] } : view(s, 'both');
+      const r = window.Smf.steps(notes, 'all'), at = [], hold = [], full = [];
+      for (const x of notes) { if (!at.length || x.t - at[at.length - 1] >= 0.08) { at.push(x.t); hold.push(x.d); } else hold[hold.length - 1] = Math.max(hold[hold.length - 1], x.d); full.push(x.n, x.t, x.d, at.length - 1); }
+      return { steps: r.steps, beats: r.beats, hold: hold.map((d, i) => Math.min(d, r.beats[i])), full };
+    }
+    const right = { steps: s.steps, beats: s.beats || s.steps.map(() => 1), hold: s.hold || s.beats };
+    if (hand === 'right') return right;
+    let two = s.both;
+    if (!two && s.harm) {
+      const [bar, pick, list] = s.harm, ROOT = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, bass = {};
+      list.split(' ').forEach((ch, k) => { const m = /^([A-G])([#b]?)/.exec(ch); if (m) bass[pick + k * bar] = 48 + ((ROOT[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12); });
+      let t = 0;
+      two = right.steps.map((x, i) => { const b = bass[Math.round(t * 4) / 4]; t += right.beats[i]; return b === undefined || arr(x).includes(b) ? x : [b, ...arr(x)]; });
+    }
+    if (!two) return hand === 'left' ? { steps: [], beats: [], hold: [] } : right;
+    if (hand === 'both') return { steps: two, beats: right.beats, hold: right.hold };
+    const steps = [], beats = [];
+    two.forEach((x, i) => {
+      const mel = arr(right.steps[i]).slice(), low = arr(x).filter(n => { const k = mel.indexOf(n); if (k < 0) return true; mel.splice(k, 1); return false; });
+      if (low.length) { steps.push(one(low)); beats.push(right.beats[i]); } else if (beats.length) beats[beats.length - 1] += right.beats[i];
+    });
+    return { steps, beats, hold: beats };
+  }
+  const handsFor = s => view(s, 'left').steps.length ? ['right', 'left', 'both'] : ['right'];
+  const handOf = s => { const h = (st.hands || {})[s.id] || (s.mine ? 'both' : 'right'); return handsFor(s).includes(h) ? h : 'right'; };
+  window.SongPlay = { view, handsFor, handOf, HANDS, tempoOf, tempoOpts };
   // Запис гри: події синтезатора у [натиснула?, нота, мс, сила]. Програти - звуком програми.
   const playRec = (ev, btn) => {
     if (!ev || !ev.length) return;
@@ -32,7 +70,6 @@
     btn.onclick = () => { window.Sound.stop(); btn.textContent = label; btn.onclick = () => playRec(ev, btn); };
     window.Sound.playEvents(out, end + 0.3, 60, m => { if (m < 0) { btn.textContent = label; btn.onclick = () => playRec(ev, btn); } });
   };
-  const stepsOf = s => both(s) ? s.both : s.steps;
   window.SongList = all;
 
   // Улюблені - завжди найперші, «не цікаві» - в окремому згорнутому списку в самому низу. Зберігається в st.ui.
@@ -84,7 +121,9 @@
     const s = all().find(x => x.id === id); if (!s) return U.go('songs');
     if (st.ui.last !== s.id) { st.ui.last = s.id; St.save(); }
     if (go !== 'play') {
-      const handsRow = () => s.both ? `<div class="card"><h3>Якими руками грати</h3><div class="row"><label class="chk"><input type="radio" name="hands" value="right" ${both(s) ? '' : 'checked'}> Лише права рука (мелодія)</label><label class="chk"><input type="radio" name="hands" value="both" ${both(s) ? 'checked' : ''}> Обидві руки: мелодія + бас</label></div><p class="mut small">${esc(s.bassNote || '')} Спершу вивчи мелодію правою, потім додай ліву.</p></div>` : '';
+      const handsRow = () => `<div class="card"><h3>Руки й темп</h3><div class="row">${handsFor(s).map(h => `<label class="chk"><input type="radio" name="hands" value="${h}" ${handOf(s) === h ? 'checked' : ''}> ${h === 'both' ? 'Обидві руки' : h === 'left' ? 'Ліва рука' : 'Права рука'}</label>`).join('')}
+        ${s.seq ? '' : `<label class="small">Темп: <select id="sgSp">${tempoOpts(tempoOf(s.id))}</select></label>`}</div>
+        <p class="mut small">${handsFor(s).length > 1 ? (s.full ? 'Ліва - ноти нижче середнього До, права - від нього й вище. ' : 'Права - мелодія, ліва - бас. ') + 'Спершу вивчи кожну окремо, потім обидві.' : 'У цієї пісні є лише права рука.'} Темп і руки діють у «Послухати», під час навчання й у грі.</p></div>`;
       // Як грати з автосупроводом синтезатора: кнопки з інструкції й акорди по тактах із s.harm. Програма лише підказує.
       const CH = { Dm: 'D F A', Gm: 'G B♭ D', A: 'A C# E', A7: 'A C# E G', Bb: 'B♭ D F', Eb: 'E♭ G B♭', 'C#dim': 'C# E G', C: 'C E G', Am: 'A C E', F: 'F A C', G: 'G B D', Em: 'E G B', E: 'E G# B', D: 'D F# A' };
       const nice = c => esc(c.replace('Bb', 'B♭').replace('Eb', 'E♭'));
@@ -121,15 +160,15 @@
       const draw = () => {
         el.innerHTML = `<p class="eyebrow">Пісня</p><h2>${esc(s.name)}</h2>${s.find ? `<div class="card"><h3>🎧 Грати разом з оригіналом</h3><p>Натисни кнопку: пісня відкриється на YouTube у браузері. Увімкни її там, повернись у програму (клавіші <b>Alt + Tab</b>) і грай акорди разом із записом. Підсвічені клавіші й «Натисни: …» підкажуть, що грати.</p><div class="row"><a class="btn main" href="${esc('https://www.youtube.com/results?search_query=' + encodeURIComponent(s.find + ' official'))}" target="_blank" rel="noopener">▶ Увімкнути оригінал (YouTube)</a></div><p class="mut small">Відкриється пошук YouTube: вибери відео самого виконавця (офіційне). Програма запис не скачує і не чує: звук іде з браузера. Якщо акорди під запис звучать фальшиво, напиши, яка пісня.</p></div>` : ''}${s.own ? '<p class="mut small">Власна вправа програми: мелодію й акорди склали ми, це не чужа пісня.</p>' : ''}${s.intro ? `<div class="card"><p>${s.intro}</p>${s.src ? `<p class="src small mut">Джерело акордів: <a href="${esc(s.src[1])}" target="_blank" rel="noopener">${esc(s.src[0])}</a></p>` : ''}</div>` : ''}
           <div class="row"><button class="main big" id="sgGo">Почати</button><button class="big" id="sgRh">🥁 Грати в ритмі (як гра)</button>${s.yt ? '<button class="big" id="sgYt">▶ Відео</button>' : ''}<button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
+          ${handsRow()}
           <div class="card"><h3>Як має звучати</h3>
             <p class="mut small">Програма зіграє всю пісню через колонки комп'ютера чи телефона й підсвітить клавіші, які звучать. Синтезатор при цьому нічого не грає.${s.seq ? ' Акорди звучать у ритмі пісні з басом (без мелодії). Темп приблизний: увімкни оригінал і підбери число, щоб збігалося.' : ''}</p>
             <div class="row"><button class="main" id="lsGo" title="Пробіл">▶ Послухати всю пісню</button>
-              ${s.seq ? `<label class="small">Темп: <input id="lsBpm" type="number" min="40" max="160" step="2" value="${s.bpm}" style="width:5em"> ударів/хв</label>` : '<label class="small">Темп: <select id="lsSp"><option value="0.6">повільно</option><option value="1" selected>як у пісні</option></select></label>'}${s.harm ? ' <label class="chk small"><input type="checkbox" id="lsAcc" checked> з супроводом (бас і акорди)</label>' : ''}
+              ${s.seq ? `<label class="small">Темп: <input id="lsBpm" type="number" min="40" max="160" step="2" value="${s.bpm}" style="width:5em"> ударів/хв</label>` : ''}${s.harm && handOf(s) === 'right' ? ' <label class="chk small"><input type="checkbox" id="lsAcc" checked> з супроводом (бас і акорди)</label>' : ''}
               <span id="lsNow" class="mut small"></span></div>
             <canvas id="lsFall" class="fall" hidden></canvas>
             <div id="lsKb"></div></div>
           ${window.Setup.card(s.id, s.setup)}
-          ${handsRow()}
           ${acmpRow()}
           ${(st.rec || {})[s.id] ? `<div class="card"><h3>🎙 Мій останній запис</h3><p class="mut small">Як ти зіграла цю пісню минулого разу (звуком програми). Порівняй зі зразком нижче.</p><div class="row"><button id="recGo">▶ Послухати, як я зіграла</button></div></div>` : ''}
           <div id="sgForm"></div>`;
@@ -137,6 +176,7 @@
         document.onkeydown = e => { if (e.code !== 'Space' || !$('lsGo') || /INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName)) return; e.preventDefault(); $('lsGo').click(); };
         if ($('recGo')) $('recGo').onclick = () => playRec(st.rec[s.id], $('recGo'));
         el.querySelectorAll('input[name=hands]').forEach(x => { x.onchange = () => { st.hands = st.hands || {}; st.hands[s.id] = x.value; St.save(); window.Sound.stop(); draw(); }; });
+        if ($('sgSp')) $('sgSp').onchange = () => { setTempo(s.id, +$('sgSp').value); window.Sound.stop(); draw(); };
         $('sgGo').onclick = () => U.go('song', s.id, 'play');
         $('sgRh').onclick = () => U.go('game', 's-' + s.id, 'r');
         if ($('sgYt')) $('sgYt').onclick = () => window.openLink(s.yt);
@@ -145,7 +185,7 @@
       };
       // Прослухати всю пісню: звук програми + підсвічені клавіші.
       const listen = () => {
-        const steps = N.seq(stepsOf(s)), f = steps.flat().concat(s.full ? s.full.filter((_, i) => i % 4 === 0) : []);
+        const hand = handOf(s), v0h = view(s, hand), steps = N.seq(v0h.steps), f = steps.flat().concat(v0h.full ? v0h.full.filter((_, i) => i % 4 === 0) : []);
         const lo = Math.max(36, Math.min(...f) - 2), hi = Math.min(96, Math.max(Math.max(...f) + 2, lo + 14));
         const kb = U.keyboard($('lsKb'), { lo, hi, labels: true, mapBefore: $('lsFall') });
         // Падаючі ноти (як у відеоуроках): ноти летять згори до клавіш; ліва рука (нижче середнього До) - синя, права - зелена.
@@ -181,7 +221,7 @@
           frame();
         };
         const toEv = (st2, bt) => { let t = 0; return st2.map((x, i) => { const e = { t, n: Array.isArray(x) ? x : [x], d: (bt[i] || 1) * 0.92 }; t += bt[i] || 1; return e; }); };
-        const nm = s.flats ? N.nameFlat : N.name, say = i => (s.say && s.say[i]) || (Array.isArray(steps[i]) ? steps[i].map(nm).join(' + ') : nm(steps[i]));
+        const nm = s.flats ? N.nameFlat : N.name, say = i => (hand === 'right' && s.say && s.say[i]) || (Array.isArray(steps[i]) ? steps[i].map(nm).join(' + ') : nm(steps[i]));
         let on = false;
         const end = () => { on = false; fallStop(); kb.clear('next'); kb.blabelsClear(); $('lsGo').textContent = '▶ Послухати всю пісню'; $('lsNow').textContent = ''; };
         $('lsGo').onclick = () => {
@@ -200,15 +240,15 @@
               $('lsNow').innerHTML = `Звучить: <b>${esc(window.SongData.SAY[c])}</b> + бас ${esc(nm(window.SongData.BASS[c]))} · коло ${Math.floor(m / s.seq.length) + 1} з ${reps}`;
             });
           }
-          const bpm = Math.round((s.bpm || 80) * +$('lsSp').value);
+          const bpm = Math.round((s.bpm || 80) * tempoOf(s.id));
           const tone = Object.assign({}, s.setup, st.setups[s.id]).tone, byTone = tone >= 43 && tone <= 60 ? 'organ' : tone === 38 ? 'box' : tone === 101 || tone === 117 ? 'strings' : 'piano';
           // Пісня з кількома частинами різним звуком (s.voices: [[з якого кроку, голос]]) - звук міняється сам.
           const voice = s.voices ? (i => { let v = byTone; s.voices.forEach(([from, w]) => { if (i >= from) v = w; }); return v; }) : byTone;
-          if (s.full && s.full.length) {
+          if (v0h.full && v0h.full.length) {
             // Записана пісня: граємо всі ноти, як вони записані (бас тримається, мелодія йде поверх).
             const ev = [], marks = new Set(); let total = 0;
-            for (let i = 0; i < s.full.length; i += 4) {
-              const [n, t, d, k] = s.full.slice(i, i + 4), e = { t, n: [n], d, v: n < 55 ? 0.3 : 0.38, voice: byTone };
+            for (let i = 0; i < v0h.full.length; i += 4) {
+              const [n, t, d, k] = v0h.full.slice(i, i + 4), e = { t, n: [n], d, v: n < 55 ? 0.3 : 0.38, voice: byTone };
               if (k >= 0 && k < steps.length && !marks.has(k)) { marks.add(k); e.mark = k; }
               ev.push(e); total = Math.max(total, t + d);
             }
@@ -221,7 +261,7 @@
               $('lsNow').innerHTML = `${s.mine ? 'Звучить твій запис' : 'Звучить уся пісня'} · крок ${i + 1} з ${steps.length}`;
             }, byTone === 'piano' ? 0.16 : 0.4);
           }
-          if (s.harm && (!$('lsAcc') || $('lsAcc').checked)) {
+          if (s.harm && hand === 'right' && (!$('lsAcc') || $('lsAcc').checked)) {
             // З супроводом: глибокий бас органу на «раз», акорди - легкими дзвіночками у частинах скриньки
             // і довгим темним органом в органній частині. Усе - через «залу» з луною.
             const vAt = typeof voice === 'function' ? voice : () => voice, mel = N.seq(s.steps), ev = [], v0 = vAt(0);
@@ -257,8 +297,8 @@
               $('lsNow').innerHTML = `Звучить: <b>${esc(say(i))}</b> з супроводом · ${i + 1} з ${steps.length}`;
             }, v0 === 'piano' ? 0.18 : 0.45);
           }
-          setTimeout(() => fallStart(toEv(steps, s.beats)), 0);
-          window.Sound.play(steps, s.beats, bpm, i => {
+          setTimeout(() => fallStart(toEv(steps, v0h.beats)), 0);
+          window.Sound.play(steps, v0h.beats, bpm, i => {
             if (!$('lsKb')) return window.Sound.stop();
             kb.clear('next'); kb.blabelsClear();
             if (i < 0) return end();
@@ -270,10 +310,10 @@
       draw();
       return () => { document.onkeydown = null; };
     }
-    const parts = [], SS = stepsOf(s), two = both(s);
-    const cuts = s.split ? [0, s.split, SS.length] : [0, SS.length], starts = [];
+    const parts = [], hand = handOf(s), V = view(s, hand), SS = N.seq(V.steps), two = hand === 'both', speed = Math.round((s.bpm || 80) * tempoOf(s.id));
+    const cuts = s.split && hand === 'right' ? [0, s.split, SS.length] : [0, SS.length], starts = [];
     for (let c = 0; c < cuts.length - 1; c++) for (let i = cuts[c]; i < cuts[c + 1]; i += 8) starts.push([i, Math.min(i + 8, cuts[c + 1])]);
-    for (const [i, j] of starts) parts.push({ text: s.chords ? (s.split && i >= s.split ? `Частина ${parts.length + 1}. Тепер із басом: спершу низька нота лівою рукою, потім акорд правою.` : `Частина ${parts.length + 1}. Акорди по черзі правою рукою: натисни підсвічені клавіші разом.`) : two ? `Частина ${parts.length + 1}. Обидві руки: права - мелодія, ліва - низька нота на початку такту (натискай разом із нотою мелодії).` : `Частина ${parts.length + 1}. Грай ноти по черзі, підсвічена клавіша - наступна.`, play: SS.slice(i, j), say: s.say && s.say.slice(i, j), flats: !!s.flats, beats: s.beats && s.beats.slice(i, j), hold: (s.hold || s.beats || []).slice(i, j), bpm: Math.round((s.bpm || 80) * 0.6) });
+    for (const [i, j] of starts) parts.push({ text: s.chords ? (s.split && i >= s.split ? `Частина ${parts.length + 1}. Тепер із басом: спершу низька нота лівою рукою, потім акорд правою.` : `Частина ${parts.length + 1}. Акорди по черзі правою рукою: натисни підсвічені клавіші разом.`) : hand === 'left' ? `Частина ${parts.length + 1}. Ліва рука: грай підсвічені ноти по черзі.` : two && s.full ? `Частина ${parts.length + 1}. Обидві руки: ліва - ноти нижче середнього До, права - вище. Підсвічені разом натискай разом.` : two ? `Частина ${parts.length + 1}. Обидві руки: права - мелодія, ліва - низька нота на початку такту (натискай разом із нотою мелодії).` : `Частина ${parts.length + 1}. Грай ноти по черзі, підсвічена клавіша - наступна.`, play: SS.slice(i, j), say: hand === 'right' && s.say ? s.say.slice(i, j) : undefined, flats: !!s.flats, beats: V.beats.slice(i, j), hold: (V.hold || V.beats).slice(i, j), bpm: speed });
     const rec = []; let t0 = 0;
     const offRec = window.Midi.listen(e => {
       if ((e.type !== 'on' && e.type !== 'off') || rec.length > 4000) return;
@@ -281,14 +321,14 @@
     });
     const onEnd = sum => {
       const x = sum[0], real = !x.test && St.real();
-      const n = x.n ? (x.heard === x.n ? 3 : x.heard / x.n >= 0.7 ? 2 : x.heard > 0 ? 1 : 0) : 0, key = two ? s.id + ':both' : s.id, was = stars(s.id, two);
+      const n = x.n ? (x.heard === x.n ? 3 : x.heard / x.n >= 0.7 ? 2 : x.heard > 0 ? 1 : 0) : 0, key = starKey(s.id, hand), was = stars(s.id, hand);
       if (real) { st.stars = st.stars || {}; if (n > was) st.stars[key] = n; if (rec.length) { st.rec = st.rec || {}; st.rec[s.id] = rec.slice(); } St.save(); }
       const html = `<div class="card"><h3>${n ? '<span class="stars big">' + starRow(n) + '</span>' : 'Зірочок поки немає'}</h3>
         <p>${x.test ? 'Тестовий режим: зірочки й запис не зберігаються.' : n === 3 ? 'Усі частини почуто - чудово!' : n === 2 ? 'Майже все! Ще раз - і буде три зірочки.' : n === 1 ? 'Пісню пройдено. Пограй ще, щоб більше частин вийшло з першого разу.' : 'Спробуй ще раз, повільно.'}${real && n > was && was ? ' Новий рекорд!' : ''}</p>
-        <p class="mut small">★ - дограла до кінця · ★★ - вийшло 70% частин · ★★★ - вийшли всі частини.${two ? ' Це результат для двох рук.' : ''}</p>
+        <p class="mut small">★ - дограла до кінця · ★★ - вийшло 70% частин · ★★★ - вийшли всі частини.${hand === 'both' ? ' Це результат для двох рук.' : hand === 'left' ? ' Це результат для лівої руки.' : ''}</p>
         ${rec.length ? '<div class="row"><button id="recMe">▶ Послухати, як я зіграла</button><button class="ghost" id="recRef">▶ Зразок</button></div>' : ''}</div>`;
       $('fin').parentNode.insertAdjacentHTML('beforebegin', html);
-      if ($('recMe')) { $('recMe').onclick = () => playRec(rec, $('recMe')); $('recRef').onclick = () => window.Sound.play(SS, s.beats, s.bpm || 80); }
+      if ($('recMe')) { $('recMe').onclick = () => playRec(rec, $('recMe')); $('recRef').onclick = () => window.Sound.play(SS, V.beats, speed); }
     };
     const stopRun = window.Screens.runner(el, [{ title: s.name, kicker: 'Пісня', steps: parts }], { back: 'songs', backText: 'До пісень', endTitle: 'Пісню зіграно!', finText: 'До пісень', finGo: 'songs', onEnd });
     return () => { offRec(); window.Sound.stop(); if (stopRun) stopRun(); };

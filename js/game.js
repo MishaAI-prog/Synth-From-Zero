@@ -15,7 +15,7 @@
       for (const s of l.steps) if (s.play && !s.any && !s.anyOctave && !s.loose) { s.play.forEach((x, i) => { notes.push(x); beats.push((s.beats && s.beats[i]) || 1); }); if (s.bpm && !bpm) bpm = s.bpm; }
       if (notes.length) out.push({ id: 'l-' + l.id, title: l.n + '. ' + l.title, notes, beats, bpm: bpm || 72, bar: 4, pick: 0, open: window.Screens.done(l.id) || l.n <= 3 });
     }
-    for (const sg of (window.SongList ? window.SongList() : st.songs)) out.push({ id: 's-' + sg.id, title: '🎵 ' + sg.name, notes: sg.steps, both: sg.both, beats: sg.beats, bpm: sg.bpm || 80, bar: sg.bar || 4, pick: sg.pick || 0, open: true });
+    for (const sg of (window.SongList ? window.SongList() : st.songs)) out.push({ id: 's-' + sg.id, song: sg, title: '🎵 ' + sg.name, notes: sg.steps, beats: sg.beats, bpm: sg.bpm || 80, bar: sg.bar || 4, pick: sg.pick || 0, open: true });
     return out;
   }
   U.screens.game = (el, pick, mode) => {
@@ -26,9 +26,10 @@
       <div class="row"><label class="chk"><input type="radio" name="gm" value="r" ${rhythm ? 'checked' : ''}> 🥁 У ритмі (як гра-піаніно)</label><label class="chk"><input type="radio" name="gm" value="w" ${rhythm ? '' : 'checked'}> 🐢 Чекати на мене</label></div>
       <p class="mut" id="gHelp"></p>
       <div class="row"><select id="lv">${lv.map(x => `<option value="${x.id}" ${x === cur ? 'selected' : ''} ${x.open ? '' : 'disabled'}>${esc(x.title)}${x.open ? '' : ' 🔒'}</option>`).join('')}</select>
-        <span id="rOpts" class="row"><label class="small">Темп: <select id="sp"><option value="0.5">дуже повільно</option><option value="0.75" selected>повільно</option><option value="1">як у пісні</option></select></label>
+        <span id="rOpts" class="row"><label class="small">Темп: <select id="sp"></select></label>
         <label class="chk small"><input type="checkbox" id="clk" ${st.ui.gameClick === false ? '' : 'checked'}> Метроном</label>
-        <label class="chk small" id="twoL"><input type="checkbox" id="two"> Дві руки</label></span>
+        </span>
+        <label class="small" id="hdL">Руки: <select id="hd"></select></label>
         <label class="chk small"><input type="checkbox" id="names" ${st.labels ? 'checked' : ''}> Підписи на нотах</label>
         <button class="main" id="go">Грати</button><button class="ghost" id="halt" hidden>■ Стоп</button></div>
       <p class="rot small mut">↻ Поверни телефон горизонтально: клавіші будуть більші.</p><div class="game" id="gbox"><canvas id="cv"></canvas><div id="kb"></div></div>
@@ -37,9 +38,16 @@
       $('gHelp').innerHTML = rhythm
         ? 'Плитки падають у темпі пісні й <b>не чекають</b>. Натисни клавішу саме тоді, коли плитка торкнеться жовтої лінії. Довга плитка - тримай довше. Спершу програма відрахує такт клацаннями.'
         : 'Нота падає на свою клавішу й чекає на лінії, поки ти її не зіграєш. Рахую правильні з першого разу.';
-      $('rOpts').hidden = !rhythm; $('twoL').hidden = !(cur && cur.both);
+      $('rOpts').hidden = !rhythm;
+      const P = window.SongPlay, sg = cur && cur.song; $('hdL').hidden = !sg;
+      if (sg) $('hd').innerHTML = P.handsFor(sg).map(h => `<option value="${h}" ${P.handOf(sg) === h ? 'selected' : ''}>${P.HANDS[h]}</option>`).join('');
+      $('sp').innerHTML = P.tempoOpts(sg ? P.tempoOf(sg.id) : 0.8);
     };
     help();
+    // Ноти й тривалості для вибраної руки (в уроках рука одна).
+    const part = () => { if (!cur.song) return { steps: cur.notes, beats: cur.beats }; return window.SongPlay.view(cur.song, $('hd').value); };
+    $('hd').onchange = () => { st.hands = st.hands || {}; st.hands[cur.song.id] = $('hd').value; St.save(); stop(); $('score').textContent = ''; };
+    $('sp').onchange = () => { if (cur.song) { st.ui.tempo = st.ui.tempo || {}; st.ui.tempo[cur.song.id] = +$('sp').value; St.save(); } };
     el.querySelectorAll('input[name=gm]').forEach(x => { x.onchange = () => { rhythm = x.value === 'r'; st.ui.gameMode = x.value; St.save(); stop(); $('score').textContent = ''; help(); }; });
     $('lv').onchange = () => { cur = lv.find(x => x.id === $('lv').value); help(); };
     $('names').onchange = () => { st.labels = $('names').checked; St.save(); };
@@ -61,12 +69,13 @@
     // ---------- Режим «Чекати на мене» ----------
     function startWait() {
       stop(); alive = true;
-      const { cv, g, keyX } = setup(cur.notes);
+      const P = part(), seq = N.seq(P.steps);
+      const { cv, g, keyX } = setup(seq);
       // кожна нота має «час» у долях; падає з постійною швидкістю, але зупиняється на лінії, поки не зіграно
-      let at = 0; const items = cur.notes.map((x, i) => { const it = { notes: Array.isArray(x) ? x : [x], t: at, len: cur.beats[i] || 1, ok: false, first: true }; at += cur.beats[i] || 1; return it; });
+      let at = 0; const items = seq.map((x, i) => { const it = { notes: Array.isArray(x) ? x : [x], t: at, len: P.beats[i] || 1, ok: false, first: true }; at += P.beats[i] || 1; return it; });
       let idx = 0, shift = 0, hits = 0, miss = 0, last = performance.now(), test = false;
       const speed = 1.4; // доль за секунду
-      const f = N.follower(cur.notes);
+      const f = N.follower(seq);
       off = M.listen(e => {
         if (e.type === 'off') { f.release(e.n); return; }
         if (e.type !== 'on' || idx >= items.length) return;
@@ -110,12 +119,12 @@
     // ---------- Режим «У ритмі» ----------
     function startRhythm() {
       stop(); alive = true; $('go').hidden = true; $('halt').hidden = false;
-      const two = cur.both && $('two').checked, notes = two ? cur.both : cur.notes;
+      const P = part(), notes = N.seq(P.steps), hand = cur.song ? $('hd').value : 'right';
       const { cv, g, keyX } = setup(notes);
       const bpm = Math.max(30, Math.round(cur.bpm * +$('sp').value)), sec = 60 / bpm, bar = cur.bar || 4, pk = cur.pick || 0;
       // Цілі: кожна нота акорду - окрема плитка. t і len - у долях.
       let at = 0; const T = [];
-      notes.forEach((x, i) => { const len = cur.beats[i] || 1; (Array.isArray(x) ? x : [x]).forEach(n => T.push({ n, t: at, len, st: 0 })); at += len; });
+      notes.forEach((x, i) => { const len = P.beats[i] || 1; (Array.isArray(x) ? x : [x]).forEach(n => T.push({ n, t: at, len, st: 0 })); at += len; });
       const total = at;
       // Годинник: момент долі 0 у часі performance.now(). Звук із колонок приходить трохи пізніше - додаємо затримку виходу.
       const c = S.ctx(), count = bar, startCtx = c.currentTime + 0.25 + count * sec;
@@ -152,7 +161,7 @@
       function end() {
         alive = false; $('halt').hidden = true; $('go').hidden = false; $('go').textContent = 'Ще раз';
         const pct = Math.round((perfect + good * 0.6) / T.length * 100);
-        const stars = pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 40 ? 1 : 0, key = cur.id + ':r' + (two ? '2' : '');
+        const stars = pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 40 ? 1 : 0, key = cur.id + ':r' + (hand === 'both' ? '2' : hand === 'left' ? 'left' : '');
         let rec = '';
         if (!test && St.real()) { if (!st.best[key] || pct > st.best[key]) { st.best[key] = pct; rec = ' <b>Новий рекорд!</b>'; } St.save(); }
         const tip = early > late * 1.5 && early > 2 ? ' Частіше поспішаєш - чекай, поки плитка торкнеться лінії.' : late > early * 1.5 && late > 2 ? ' Частіше запізнюєшся - натискай трохи раніше.' : '';
