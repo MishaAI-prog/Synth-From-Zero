@@ -76,7 +76,7 @@
   // Зіграти послідовність: steps - ноти або акорди, beats - тривалість кожного кроку в долях.
   // Ноти плануємо потроху (на ~1,5 с наперед), тож і довгу пісню можна зупинити будь-коли: stop() глушить усе одразу.
   // onStep(i) - коли починається крок i; onStep(-1) - кінець. Повертає довжину в секундах.
-  let bus = null, hall = null;
+  let bus = null, hall = null, pos0 = null;   // pos0 - коли почалося відтворення (для падаючих нот)
   const reverb = c => {
     if (!hall) { const len = Math.round(c.sampleRate * 3.4); hall = c.createBuffer(2, len, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = hall.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); } }
     const cv = c.createConvolver(); cv.buffer = hall; return cv;
@@ -84,7 +84,7 @@
   // voice - голос для всієї пісні ('piano' | 'organ' | 'box') або функція i => голос кроку i (звук міняється посеред пісні).
   function play(steps, beats, bpm = 80, onStep, voice = 'piano') {
     stop(); const c = ctx(), b = 60 / bpm, t0 = c.currentTime + 0.08, my = c.createGain(); my.connect(master); bus = my;
-    const vAt = typeof voice === 'function' ? voice : () => voice;
+    const vAt = typeof voice === 'function' ? voice : () => voice; pos0 = { t0, b, bus: my };
     { const cv = reverb(c), wet = c.createGain(); wet.gain.value = voice === 'box' ? 0.3 : voice === 'piano' ? 0.14 : 0.35; my.connect(cv); cv.connect(wet); wet.connect(master); my._wet = wet; }
     const at = []; let x = 0; steps.forEach((s, i) => { at.push(x); x += ((beats && beats[i]) || 1) * b; });
     let i = 0;
@@ -106,6 +106,7 @@
   // onMark(mark) - коли настає подія з mark; onMark(-1) - кінець. total - довжина в долях. wet - сила луни (0 - без неї).
   function playEvents(events, total, bpm = 80, onMark, wet = 0) {
     stop(); const c = ctx(), b = 60 / bpm, t0 = c.currentTime + 0.08, my = c.createGain(); my.connect(master); bus = my;
+    pos0 = { t0, b, bus: my };
     if (wet) { const cv = reverb(c), w = c.createGain(); w.gain.value = wet; my.connect(cv); cv.connect(w); w.connect(master); my._wet = w; }
     let i = 0;
     const pump = () => {
@@ -145,5 +146,7 @@
     tick();
     return () => { alive = false; };
   }
-  window.Sound = { note, play, playEvents, stop, click, metro, ctx, setVol: v => { ctx(); master.gain.value = v; } };
+  // now() - скільки долей пісні вже зіграно (null, якщо нічого не грає).
+  const now = () => pos0 && bus === pos0.bus ? (ac.currentTime - pos0.t0) / pos0.b : null;
+  window.Sound = { note, play, playEvents, stop, now, click, metro, ctx, setVol: v => { ctx(); master.gain.value = v; } };
 })();

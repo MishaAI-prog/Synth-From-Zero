@@ -75,9 +75,13 @@
     const notes = m.notes.map(x => Object.assign({}, x, { n: fit(x.n) }));
     if (!notes.length) throw Error('У файлі не знайшлося нот.');
     const r = window.Smf.steps(notes, hand || 'top');
+    // Усі ноти файлу з їхньою справжньою довжиною (бас і мелодія разом) - щоб «Послухати» звучало як у файлі.
+    // [нота, початок, довжина, номер кроку] у долях; номер кроку - як групує Smf.steps (ноти разом < 0,08 долі).
+    const full = []; let gi = -1, gt = -1e9;
+    for (const x of notes) { if (x.t - gt >= 0.08) { gi++; gt = x.t; } if (full.length < 24000) full.push(x.n, Math.round(x.t * 1000) / 1000, Math.round(Math.max(0.1, x.d) * 1000) / 1000, gi); }
     const name = (m.name || fname.split('/').pop().replace(NOTE_EXT, '')).trim().slice(0, 60) || 'Пісня';
     const id = 'u' + Date.now() + Math.floor(Math.random() * 1000);
-    st.songs.push({ id, name, steps: r.steps.slice(0, 2000), beats: r.beats.slice(0, 2000), bpm: Math.min(200, Math.max(40, m.bpm)) });
+    st.songs.push({ id, name, steps: r.steps.slice(0, 2000), beats: r.beats.slice(0, 2000), bpm: Math.min(200, Math.max(40, m.bpm)), full });
     return { id, name, n: Math.min(2000, r.steps.length) };
   }
   async function addFile(f, hand) {
@@ -215,6 +219,7 @@
             <div class="row"><button class="main" id="lsGo" title="Пробіл">▶ Послухати всю пісню</button>
               ${s.seq ? `<label class="small">Темп: <input id="lsBpm" type="number" min="40" max="160" step="2" value="${s.bpm}" style="width:5em"> ударів/хв</label>` : '<label class="small">Темп: <select id="lsSp"><option value="0.6">повільно</option><option value="1" selected>як у пісні</option></select></label>'}${s.harm ? ' <label class="chk small"><input type="checkbox" id="lsAcc" checked> з супроводом (бас і акорди)</label>' : ''}
               <span id="lsNow" class="mut small"></span></div>
+            <canvas id="lsFall" class="fall" hidden></canvas>
             <div id="lsKb"></div></div>
           ${window.Setup.card(s.id, s.setup)}
           ${handsRow()}
@@ -232,18 +237,52 @@
       };
       // Прослухати всю пісню: звук програми + підсвічені клавіші.
       const listen = () => {
-        const steps = N.seq(stepsOf(s)), f = steps.flat();
+        const steps = N.seq(stepsOf(s)), f = steps.flat().concat(s.full ? s.full.filter((_, i) => i % 4 === 0) : []);
         const lo = Math.max(36, Math.min(...f) - 2), hi = Math.min(96, Math.max(Math.max(...f) + 2, lo + 14));
-        const kb = U.keyboard($('lsKb'), { lo, hi, labels: true });
+        const kb = U.keyboard($('lsKb'), { lo, hi, labels: true, mapBefore: $('lsFall') });
+        // Падаючі ноти (як у відеоуроках): ноти летять згори до клавіш; ліва рука (нижче середнього До) - синя, права - зелена.
+        let fallEv = null, raf = 0;
+        const fallStop = () => { cancelAnimationFrame(raf); fallEv = null; if ($('lsFall')) $('lsFall').hidden = true; };
+        const fallStart = ev => {
+          const cv = $('lsFall'); if (!cv) return; fallEv = ev; cv.hidden = false;
+          const AHEAD = 4;                                          // скільки долей наперед видно
+          const frame = () => {
+            if (!fallEv || !$('lsFall')) return;
+            const now = window.Sound.now(), W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1;
+            if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+            const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+            const box = $('lsKb').getBoundingClientRect(), cb = cv.getBoundingClientRect();
+            g.strokeStyle = 'rgba(255,255,255,.07)';
+            $('lsKb').querySelectorAll('.k.w').forEach(k => { const r = k.getBoundingClientRect(); g.beginPath(); g.moveTo(r.left - cb.left + 0.5, 0); g.lineTo(r.left - cb.left + 0.5, H); g.stroke(); });
+            if (now !== null) {
+              const py = H / AHEAD;
+              for (const e of fallEv) {
+                if (e.t > now + AHEAD || e.t + e.d < now) continue;
+                const y1 = H - (e.t - now) * py, y0 = H - (e.t + e.d - now) * py;
+                for (const n of e.n) {
+                  const k = $('lsKb').querySelector(`.k[data-n="${n}"]`); if (!k) continue;
+                  const r = k.getBoundingClientRect(), x = r.left - cb.left + 2, w = Math.max(4, r.width - 4), on = e.t <= now;
+                  g.fillStyle = n < 60 ? (on ? '#9cc4ff' : '#6f9fd8') : (on ? '#b6f08a' : '#86d45a');
+                  const top = Math.max(0, y0), h = Math.min(H, y1) - top - 1; if (h <= 0) continue;
+                  g.beginPath(); (g.roundRect ? g.roundRect(x, top, w, h, 5) : g.rect(x, top, w, h)); g.fill();
+                }
+              }
+            }
+            raf = requestAnimationFrame(frame);
+          };
+          frame();
+        };
+        const toEv = (st2, bt) => { let t = 0; return st2.map((x, i) => { const e = { t, n: Array.isArray(x) ? x : [x], d: (bt[i] || 1) * 0.92 }; t += bt[i] || 1; return e; }); };
         const nm = s.flats ? N.nameFlat : N.name, say = i => (s.say && s.say[i]) || (Array.isArray(steps[i]) ? steps[i].map(nm).join(' + ') : nm(steps[i]));
         let on = false;
-        const end = () => { on = false; kb.clear('next'); kb.blabelsClear(); $('lsGo').textContent = '▶ Послухати всю пісню'; $('lsNow').textContent = ''; };
+        const end = () => { on = false; fallStop(); kb.clear('next'); kb.blabelsClear(); $('lsGo').textContent = '▶ Послухати всю пісню'; $('lsNow').textContent = ''; };
         $('lsGo').onclick = () => {
           if (on) { window.Sound.stop(); return end(); }
           on = true; $('lsGo').textContent = '■ Зупинити';
           if (s.seq) {
             const bpm = Math.min(160, Math.max(40, +$('lsBpm').value || s.bpm || 80)), reps = 4, one = window.SongData.groove(s.seq, s.style);
             const events = []; for (let r = 0; r < reps; r++) one.events.forEach(e => events.push(Object.assign({}, e, { t: e.t + r * one.beats, mark: e.mark === undefined ? undefined : e.mark + r * s.seq.length })));
+            setTimeout(() => fallStart(events), 0);
             return window.Sound.playEvents(events, one.beats * reps, bpm, m => {
               if (!$('lsKb')) return window.Sound.stop();
               kb.clear('next'); kb.blabelsClear();
@@ -257,6 +296,23 @@
           const tone = Object.assign({}, s.setup, st.setups[s.id]).tone, byTone = tone >= 43 && tone <= 60 ? 'organ' : tone === 38 ? 'box' : tone === 101 || tone === 117 ? 'strings' : 'piano';
           // Пісня з кількома частинами різним звуком (s.voices: [[з якого кроку, голос]]) - звук міняється сам.
           const voice = s.voices ? (i => { let v = byTone; s.voices.forEach(([from, w]) => { if (i >= from) v = w; }); return v; }) : byTone;
+          if (s.full && s.full.length) {
+            // Додана з файлу пісня: граємо всі ноти файлу, як вони записані (бас тримається, мелодія йде поверх).
+            const ev = [], marks = new Set(); let total = 0;
+            for (let i = 0; i < s.full.length; i += 4) {
+              const [n, t, d, k] = s.full.slice(i, i + 4), e = { t, n: [n], d, v: n < 55 ? 0.3 : 0.38, voice: byTone };
+              if (k < steps.length && !marks.has(k)) { marks.add(k); e.mark = k; }
+              ev.push(e); total = Math.max(total, t + d);
+            }
+            setTimeout(() => fallStart(ev), 0);
+            return window.Sound.playEvents(ev, total, bpm, i => {
+              if (!$('lsKb')) return window.Sound.stop();
+              if (i < 0) return end();
+              kb.clear('next'); kb.blabelsClear();
+              (Array.isArray(steps[i]) ? steps[i] : [steps[i]]).forEach(n => { kb.mark(n, 'next'); kb.blabel(n, nm(n)); });
+              $('lsNow').innerHTML = `Звучить уся пісня з файлу · крок ${i + 1} з ${steps.length}`;
+            }, byTone === 'piano' ? 0.16 : 0.4);
+          }
           if (s.harm && (!$('lsAcc') || $('lsAcc').checked)) {
             // З супроводом: глибокий бас органу на «раз», акорди - легкими дзвіночками у частинах скриньки
             // і довгим темним органом в органній частині. Усе - через «залу» з луною.
@@ -284,6 +340,7 @@
               }
             });
             ev.sort((a, b) => a.t - b.t);
+            setTimeout(() => fallStart(ev), 0);
             return window.Sound.playEvents(ev, total, bpm, i => {
               if (!$('lsKb')) return window.Sound.stop();
               kb.clear('next'); kb.blabelsClear();
@@ -292,6 +349,7 @@
               $('lsNow').innerHTML = `Звучить: <b>${esc(say(i))}</b> з супроводом · ${i + 1} з ${steps.length}`;
             }, v0 === 'piano' ? 0.18 : 0.45);
           }
+          setTimeout(() => fallStart(toEv(steps, s.beats)), 0);
           window.Sound.play(steps, s.beats, bpm, i => {
             if (!$('lsKb')) return window.Sound.stop();
             kb.clear('next'); kb.blabelsClear();
