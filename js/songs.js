@@ -1,4 +1,4 @@
-// «Мої пісні»: її власні пісні. Додаються з MIDI-файлу (.mid) або з готового списку SONGS нижче.
+// «Мої пісні»: записані нею самою пісні («Підібрати з відео й записати») і готовий список SONGS нижче.
 // Чужих пісень тут немає: список для неї буде окремий. Тут лише власні вправи програми «у стилі» (мелодії вигадані нами).
 // Формат запису:
 //   { id: 'unique', name: 'Назва', src: ['Звідки ноти', 'https://...'], bpm: 80, steps: 'C4 D4 E4 ...' або масив, beats: [1,1,2,...], setup: { tone, sus, bpm, note } }
@@ -14,14 +14,6 @@
     ...((window.SongData && window.SongData.songs) || [])
   ];
   const U = window.UI, St = window.Store, st = St.st, N = window.Notes, $ = U.$, esc = U.esc;
-  // Де шукати ноти пісні: пошук на сайтах (відкривається в браузері). Програма нічого не скачує сама.
-  const FIND = [
-    ['MuseScore (ноти й MIDI)', q => 'https://musescore.com/sheetmusic?text=' + encodeURIComponent(q)],
-    ['Google: MIDI-файл', q => 'https://www.google.com/search?q=' + encodeURIComponent(q + ' midi')],
-    ['YouTube: відеоурок на піаніно', q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q + ' piano tutorial')]
-  ];
-  const findLinks = q => FIND.map(([t, u]) => `<a class="btn ghost" href="${esc(u(q))}" target="_blank" rel="noopener">${esc(t)}</a>`).join('');
-  const FIND_NOTE = '<p class="mut small">Відкриється сайт у браузері. На MuseScore ноти тепер здебільшого платні (перевірено 8 грудня 2026: близько 0,5 $ за пісню або підписка), безкоштовно там можна хіба що послухати. Скачуй лише файли <b>.mid</b> (MIDI), <b>.mxl</b> / <b>.musicxml</b> (MusicXML) або Guitar Pro (<b>.gp</b>, <b>.gp5</b>, <b>.gp4</b>, <b>.gp3</b>; лише .gpx з Guitar Pro 6 поки не читається), можна й у .zip-архіві; файли .exe та інші не відкривай. Потім перетягни файл у вікно програми або натисни «Додати пісню (ноти або аудіо)» у «Мої пісні». Ноти на цих сайтах записали слухачі, тож перевір кнопкою «Послухати зразок».</p>';
   const all = () => [...SONGS.map(s => Object.assign({ base: true }, s, { steps: N.seq(s.steps), both: s.both ? N.seq(s.both) : null })), ...st.songs];
   // Обидві руки (мелодія + бас) чи лише права - для готових пісень, де є бас. Пам'ятаємо вибір для кожної пісні.
   const both = s => !!(s.both && st.hands && st.hands[s.id] === 'both');
@@ -43,127 +35,11 @@
   const stepsOf = s => both(s) ? s.both : s.steps;
   window.SongList = all;
 
-  // Додати пісню з файлу нот: MIDI (.mid) або MusicXML (.mxl, .musicxml). Ноти поза клавіатурою CT-S300 переносимо на октаву.
-  const NOTE_EXT = /\.(midi?|mxl|musicxml|xml|gp|gpx|gp[345])$/i, ZIP_EXT = /\.zip$/i, AUDIO_EXT = /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|webm)$/i;
-  let busy = false;
-  // Пісня з аудіо: модель сама виписує ноти. Показуємо, скільки вже зроблено.
-  // Файли з «Завантажень» показує й читає Synth.exe (сторінка сама теки не бачить). Лише у вікні програми.
-  const HOST = window.chrome && window.chrome.webview;
-  if (HOST) HOST.addEventListener('message', ev => {
-    const m = typeof ev.data === 'string' ? ev.data : '';
-    if (m.startsWith('dl-list:')) {
-      const ul = document.getElementById('dlList'); if (!ul) return;
-      let list = []; try { list = JSON.parse(m.slice(8)); } catch (e) {}
-      const kb = n => n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' КБ' : (n / 1048576).toFixed(1) + ' МБ';
-      ul.innerHTML = list.length ? list.map(x => `<li><button class="b2" data-dl="${esc(x.n)}">${esc(x.n.split(/[\\/]/).pop())}<small>${esc(x.n.includes('\\') ? 'тека ' + x.n.split('\\')[0] + ' · ' : '')}${kb(x.s)} · ${new Date(x.d).toLocaleDateString('uk-UA')}</small></button></li>`).join('')
-        : '<li class="mut">У «Завантаженнях» немає файлів нот. Спершу скачай ноти в браузері (.mid, .gp5, .gp, .mxl або .zip).</li>';
-      ul.querySelectorAll('[data-dl]').forEach(b => { b.onclick = () => { b.disabled = true; b.querySelector('small').textContent = 'Відкриваю…'; HOST.postMessage('dl-read:' + b.dataset.dl); }; });
-    } else if (m.startsWith('dl-file:')) {
-      let x = {}; try { x = JSON.parse(m.slice(8)); } catch (e) {}
-      if (x.err || !x.b) return U.toast('Не вдалося відкрити файл із «Завантажень».', 6000);
-      const bin = atob(x.b), b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
-      const sel = document.getElementById('hand');
-      addFile(new File([b], x.n.split(/[\\/]/).pop()), sel ? sel.value : 'top');
-    }
-  });
-  async function addAudio(f, hand) {
-    if (busy) return U.toast('Зачекай, попередня пісня ще розпізнається.');
-    if (f.size > 60e6) return U.toast('Аудіофайл завеликий (більше 60 МБ).', 6000);
-    busy = true;
-    const box = document.createElement('div'); box.className = 'prog';
-    box.innerHTML = '<div class="card"><h3>Виписую ноти з пісні</h3><p id="pgT" class="mut">Починаю…</p><div class="bar"><i id="pgB"></i></div><p class="mut small">Усе рахується на цьому пристрої, файл нікуди не надсилається. Пісня на 3 хвилини може займати хвилину-дві.</p></div>';
-    document.body.appendChild(box);
-    try {
-      const r0 = await window.AudioNotes.transcribe(f, (p, t) => { const b = document.getElementById('pgB'), x = document.getElementById('pgT'); if (b) b.style.width = Math.round(p * 100) + '%'; if (x) x.textContent = t; });
-      const fit = n => { while (n < N.LO) n += 12; while (n > N.HI) n -= 12; return n; };
-      const notes = r0.notes.map(x => Object.assign({}, x, { n: fit(x.n) }));
-      if (notes.length < 4) throw Error('У записі не вдалося почути нот.');
-      const r = window.Smf.steps((hand || 'top') === 'top' ? window.AudioNotes.melody(notes) : notes, hand || 'top');
-      const name = f.name.replace(AUDIO_EXT, '').trim().slice(0, 60) || 'Пісня';
-      const id = 'u' + Date.now();
-      st.songs.push({ id, name, steps: r.steps.slice(0, 2000), beats: r.beats.slice(0, 2000), bpm: 60, audio: true });
-      St.save(); U.toast('Ноти виписано: ' + name + (r0.cut ? ' (лише перші 6 хвилин)' : '') + '. Послухай, чи схоже, і починай.', 8000); U.go('song', id);
-    } catch (e) { U.toast('Не вдалося виписати ноти: ' + e.message, 9000); }
-    finally { busy = false; box.remove(); }
-  }
-  // Розібрати байти одного файлу нот і додати пісню. Повертає назву або кидає помилку.
-  // Ноти -> дані пісні: кроки для навчання (з learn) і всі ноти для «Послухати» (з notes).
-  function pack(learn, notes, hand) {
-    const r = window.Smf.steps(learn, hand || 'top');
-    // Усі ноти файлу з їхньою справжньою довжиною (бас і мелодія разом) - щоб «Послухати» звучало як у файлі.
-    // [нота, початок, довжина, номер кроку] у долях; номер кроку - як групує Smf.steps (ноти разом < 0,08 долі).
-    const full = []; let gi = -1;
-    // hold - скільки тримати кожен крок (довжина найдовшої його ноти, але не довше, ніж до наступного кроку).
-    const at = [], hold = [];
-    for (const x of learn) { if (!at.length || x.t - at[at.length - 1] >= 0.08) { at.push(x.t); hold.push(x.d); } else hold[hold.length - 1] = Math.max(hold[hold.length - 1], x.d); }
-    for (const x of notes) { while (gi + 1 < at.length && at[gi + 1] <= x.t + 0.08) gi++; if (full.length < 24000) full.push(x.n, Math.round(x.t * 1000) / 1000, Math.round(Math.max(0.1, x.d) * 1000) / 1000, gi); }
-    return { steps: r.steps.slice(0, 2000), beats: r.beats.slice(0, 2000), hold: hold.map((d, i) => Math.round(Math.min(d, r.beats[i] || d) * 4) / 4).slice(0, 2000), full };
-  }
-  // Переробити гітарні ноти пісні для синтезатора: нова пісня поряд, стара лишається.
-  function forSynth(s) {
-    const notes = [];
-    for (let i = 0; i < s.full.length; i += 4) notes.push({ n: s.full[i], t: s.full[i + 1], d: s.full[i + 2], vel: 80 });
-    const a = window.Smf.arrange(notes);
-    const id = 'u' + Date.now() + Math.floor(Math.random() * 1000);
-    st.songs.push(Object.assign({ id, name: (s.name + ' · для синтезатора').slice(0, 80), bpm: s.bpm, arranged: true }, pack(a, a, 'all')));
-    St.save(); return id;
-  }
-  async function addNotes(b, fname, hand) {
-    const midi = b[0] === 0x4d && b[1] === 0x54 && b[2] === 0x68 && b[3] === 0x64;
-    const m = midi ? window.Smf.parse(b) : /\.(gp|gpx|gp[345])$/i.test(fname) ? await window.Gp.parse(b) : await window.Mxml.parse(b);
-    const fit = n => { while (n < N.LO) n += 12; while (n > N.HI) n -= 12; return n; };
-    const notes = m.notes.map(x => Object.assign({}, x, { n: fit(x.n) }));
-    if (!notes.length) throw Error('У файлі не знайшлося нот.');
-    // MIDI: учимо одну партію - ту, що найбільше схожа на мелодію (а не гітарні акорди чи бас). «Послухати» грає все.
-    let warn = '', learn = notes;
-    if (midi) {
-      const mp = window.Smf.melodyPart(notes);
-      if (mp) learn = notes.filter(x => x.pt === mp.pt);
-      if (!mp || mp.move < 0.35) warn = 'Інструменти в цьому MIDI-файлі грають лише супровід (акорди, перебір, бас, барабани), а партії голосу немає. Тому і «Послухати», і кроки - це супровід, а не те, що співають. Пошукай інший файл цієї пісні, де є партія «melody», «vocal» або «lead», чи фортепіанну версію.';
-    }
-    const k = pack(learn, notes, hand || 'top');
-    const name = (m.name || fname.split('/').pop().replace(NOTE_EXT, '')).trim().slice(0, 60) || 'Пісня';
-    const id = 'u' + Date.now() + Math.floor(Math.random() * 1000);
-    const sg = Object.assign({ id, name, bpm: Math.min(200, Math.max(40, m.bpm)) }, k);
-    if (warn) sg.warn = warn;
-    st.songs.push(sg);
-    return { id, name, n: k.steps.length, warn };
-  }
-  async function addFile(f, hand) {
-    if (AUDIO_EXT.test(f.name) || /^audio\//.test(f.type)) return addAudio(f, hand);
-    try {
-      if (f.size > 20e6) throw Error('Файл завеликий.');
-      const b = new Uint8Array(await f.arrayBuffer());
-      if (ZIP_EXT.test(f.name)) {
-        // Архів (наприклад, із сайтів табів): додаємо всі файли нот, що в ньому є.
-        const z = await window.Mxml.unzip(b, '*'), list = z.names.filter(n => NOTE_EXT.test(n) && !/(^|\/)(__MACOSX|META-INF|\.)/.test(n)).slice(0, 20);
-        if (!list.length) throw Error('В архіві немає файлів нот (.gp, .gp5, .mid, .mxl…).');
-        const ok = [], bad = [];
-        for (const n of list) { try { ok.push(await addNotes(await z.read(n), n, hand)); } catch (e) { bad.push(n.split('/').pop() + ': ' + e.message); } }
-        St.save();
-        if (!ok.length) throw Error(bad.join(' '));
-        U.toast('З архіву додано: ' + ok.map(x => x.name).join(', ') + (bad.length ? '. Не вдалося: ' + bad.join(' ') : '.'), 9000);
-        return ok.length === 1 ? U.go('song', ok[0].id) : U.go('songs');
-      }
-      if (!NOTE_EXT.test(f.name)) throw Error('Це не файл нот і не аудіо. Потрібен .mid, .mxl, .musicxml, .gp, .gp5 (або .zip з ними) чи mp3/wav.');
-      const r = await addNotes(b, f.name, hand);
-      St.save(); U.toast(r.warn ? 'Додано: ' + r.name + '. Але мелодії голосу в цьому файлі, схоже, немає - подробиці на сторінці пісні.' : 'Додано: ' + r.name + ' (' + r.n + ' кроків). Можна починати!', 8000); U.go('song', r.id);
-    } catch (e) { U.toast('Не вдалося прочитати файл: ' + e.message, 9000); }
-  }
-  // Перетягнути файл нот у будь-яке місце вікна.
-  addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); document.body.classList.add('drop'); } });
-  addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
-  addEventListener('drop', e => {
-    if (!e.dataTransfer || !e.dataTransfer.files.length) return;
-    e.preventDefault(); document.body.classList.remove('drop');
-    const sel = document.getElementById('hand'); addFile(e.dataTransfer.files[0], sel ? sel.value : 'top');
-  });
-
   // Улюблені - завжди найперші, «не цікаві» - в окремому згорнутому списку в самому низу. Зберігається в st.ui.
-  const grp = s => s.group || (s.base ? 'Вправи програми' : 'Додала сама');
+  const grp = s => s.group || (s.base ? 'Вправи програми' : 'Мої');
   function listHtml(list) {
     const fav = st.ui.fav || [], hid = st.ui.hide || [];
-    const li = (s, mode) => `<li><button data-s="${esc(s.id)}" class="b2">${esc(s.name)}${starTxt(s.id)}<small>${s.chords ? esc(s.chords.join(' – ')) : s.steps.length + ' кроків'}${s.own ? ' · вправа програми' : s.base ? '' : s.audio ? ' · виписано з аудіо' : s.mine ? ' · записала сама' : ' · додала сама'}</small></button>` +
+    const li = (s, mode) => `<li><button data-s="${esc(s.id)}" class="b2">${esc(s.name)}${starTxt(s.id)}<small>${s.chords ? esc(s.chords.join(' – ')) : s.steps.length + ' кроків'}${s.own ? ' · вправа програми' : s.base ? '' : s.mine ? ' · записала сама' : ' · додана раніше'}</small></button>` +
       (mode === 'hid' ? `<button class="ghost small" data-unhide="${esc(s.id)}" title="Повернути в загальний список">↩ Повернути</button>`
         : `<button class="ghost small favB${mode === 'fav' ? ' on' : ''}" data-fav="${esc(s.id)}" title="${mode === 'fav' ? 'Прибрати з улюблених' : 'В улюблені: буде найпершою'}">${mode === 'fav' ? '★' : '☆'}</button><button class="ghost small" data-hide="${esc(s.id)}" title="Не цікаво: пісня піде в самий низ">🙈</button>`) +
       (s.base ? '' : `<button class="ghost small" data-del="${esc(s.id)}">Видалити</button>`) + '</li>';
@@ -177,25 +53,10 @@
   U.screens.songs = el => {
     const list = all();
     el.innerHTML = `<p class="eyebrow">Мої пісні</p><h2>Мої пісні</h2>
-      <p class="mut">Скачай ноти пісні (файл <b>.mid</b>, <b>.mxl</b>, <b>.musicxml</b> або Guitar Pro <b>.gp</b> / <b>.gp5</b> / <b>.gp4</b> / <b>.gp3</b>; можна й .zip з ними) і додай сюди кнопкою або просто перетягни файл у вікно програми. Програма сама візьме з нього ноти, одразу відкриє пісню й підсвічуватиме, які клавіші натискати.</p>
-      <p class="mut">Немає нот? Додай саму пісню (<b>mp3</b>, <b>wav</b>, <b>m4a</b>): програма сама спробує виписати з неї ноти. Найкраще виходить, коли в записі одна мелодія (піаніно, голос). З повної пісні з барабанами й басом вийде лише приблизна чернетка.</p>
-      <div class="card"><div class="row">
-        <label class="filebtn main">Додати пісню (ноти або аудіо)<input type="file" id="mf" accept=".mid,.midi,.mxl,.musicxml,.xml,.gp,.gpx,.gp3,.gp4,.gp5,.zip,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm,audio/*" hidden></label>
-        <label class="small">Що вчити: <select id="hand"><option value="top">лише мелодію (права рука)</option><option value="all">усі ноти</option><option value="low">лише бас (ліва рука)</option></select></label></div>
-        <p class="mut small">Файл лишається на цьому пристрої, нікуди не надсилається. Барабани з файлу не беру. До кожної пісні можна записати, який тембр і темп ставити на синтезаторі.</p>
-        <div class="row"><button class="ghost" id="toSetup">Як налаштувати синтезатор</button></div></div>
-      ${HOST ? `<div class="card"><h3>📥 Файли нот із «Завантажень»</h3>
-        <p class="mut small">Скачала ноти в браузері? Вони лежать у теці «Завантаження». Натисни кнопку: програма покаже лише файли нот (.mid, .gp5, .gp, .mxl, .zip), найновіші зверху. Інші файли вона не бачить і нічого в теці не змінює.</p>
-        <div class="row"><button class="main" id="dlShow">📂 Показати файли нот</button></div><ul class="songs" id="dlList"></ul></div>` : ''}
-      <div class="card"><h3>Де знайти ноти пісні</h3>
-        <div class="row"><input id="fq" placeholder="виконавець і назва пісні" maxlength="80" style="flex:1;min-width:12em"></div>
-        <div class="row" id="fl">${findLinks('')}</div>
-        ${FIND_NOTE}</div>
+      <div class="row"><input id="sgQ" type="search" placeholder="🔎 Знайти пісню за назвою…" maxlength="40" style="flex:1;min-width:12em"></div><p id="sgNone" class="mut" hidden>Нічого не знайшлося.</p>
+      <p class="mut">Щоб додати свою пісню, увімкни відеоурок і повтори його на синтезаторі: програма запам'ятає ноти.</p>
+      <div class="row"><button class="main" id="sgRec">🎙 Підібрати з відео й записати свою пісню</button><button class="ghost" id="toSetup">Як налаштувати синтезатор</button></div>
       ${list.length ? listHtml(list) : '<p class="mut">Пісень поки немає.</p>'}`;
-    // пошук угорі, а картки «додати пісню» й «де знайти ноти» - під списком
-    const h2 = el.querySelector('h2'), moved = [...el.children].filter(x => x !== h2 && !x.classList.contains('eyebrow') && !x.classList.contains('sgH') && !x.classList.contains('songs') && !x.classList.contains('hidSongs') && !x.classList.contains('sgTip'));
-    const addH = document.createElement('h3'); addH.className = 'sgH'; addH.textContent = 'Додати свою пісню'; el.append(addH); moved.forEach(x => el.append(x));
-    h2.insertAdjacentHTML('afterend', '<div class="row"><input id="sgQ" type="search" placeholder="🔎 Знайти пісню за назвою…" maxlength="40" style="flex:1;min-width:12em"></div><p id="sgNone" class="mut" hidden>Нічого не знайшлося.</p><div class="row"><button id="sgRec">🎙 Підібрати з відео й записати свою пісню</button></div>');
     $('sgRec').onclick = () => U.go('record');
     $('sgQ').oninput = () => {
       const q = $('sgQ').value.trim().toLowerCase(); let any = false;
@@ -205,11 +66,7 @@
       });
       $('sgNone').hidden = any;
     };
-    if ($('dlShow')) $('dlShow').onclick = () => { $('dlList').innerHTML = '<li class="mut">Шукаю…</li>'; HOST.postMessage('dl-list'); };
-    $('mf').onchange = () => { const f = $('mf').files[0]; if (f) addFile(f, $('hand').value); };
     $('toSetup').onclick = () => U.go('setup');
-    const fl = () => { const q = $('fq').value.trim(); $('fl').innerHTML = findLinks(q); $('fl').querySelectorAll('a').forEach(a => { a.onclick = e => { if (!q) { e.preventDefault(); U.toast('Спершу напиши назву пісні.'); $('fq').focus(); } }; }); };
-    $('fq').oninput = fl; fl();
     el.querySelectorAll('[data-s]').forEach(b => { b.onclick = () => U.go('song', b.dataset.s); });
     const redraw = () => { const y = scrollY, q = $('sgQ').value; U.screens.songs(el); scrollTo(0, y); if (q) { $('sgQ').value = q; $('sgQ').oninput(); } };
     const mark = (id, key, on) => { const o = key === 'fav' ? 'hide' : 'fav'; st.ui[key] = (st.ui[key] || []).filter(x => x !== id); if (on) { st.ui[key].unshift(id); st.ui[o] = (st.ui[o] || []).filter(x => x !== id); } St.save(); redraw(); };
@@ -262,8 +119,8 @@
         </details>`;
       };
       const draw = () => {
-        el.innerHTML = `<p class="eyebrow">Пісня</p><h2>${esc(s.name)}</h2>${s.find ? `<div class="card"><h3>🎧 Грати разом з оригіналом</h3><p>Натисни кнопку: пісня відкриється на YouTube у браузері. Увімкни її там, повернись у програму (клавіші <b>Alt + Tab</b>) і грай акорди разом із записом. Підсвічені клавіші й «Натисни: …» підкажуть, що грати.</p><div class="row"><a class="btn main" href="${esc('https://www.youtube.com/results?search_query=' + encodeURIComponent(s.find + ' official'))}" target="_blank" rel="noopener">▶ Увімкнути оригінал (YouTube)</a></div><p class="mut small">Відкриється пошук YouTube: вибери відео самого виконавця (офіційне). Програма запис не скачує і не чує: звук іде з браузера. Якщо акорди під запис звучать фальшиво, напиши, яка пісня.</p></div>` : ''}${s.audio ? '<div class="card warn-card"><p><b>Ноти виписала програма з аудіо.</b> Можуть бути помилки: зайві або пропущені ноти. Спершу натисни «Послухати всю пісню» нижче й порівняй з оригіналом.</p></div>' : ''}${s.warn ? `<div class="card warn-card"><p><b>Мелодії тут, схоже, немає.</b> ${esc(s.warn)}</p></div>` : ''}${s.own ? '<p class="mut small">Власна вправа програми: мелодію й акорди склали ми, це не чужа пісня.</p>' : ''}${s.intro ? `<div class="card"><p>${s.intro}</p>${s.find ? `<p><b>Ноти мелодії й MIDI цієї пісні:</b></p><div class="row">${findLinks(s.find)}</div>${FIND_NOTE}` : ''}${s.src ? `<p class="src small mut">Джерело акордів: <a href="${esc(s.src[1])}" target="_blank" rel="noopener">${esc(s.src[0])}</a></p>` : ''}</div>` : ''}
-          <div class="row"><button class="main big" id="sgGo">Почати</button><button class="big" id="sgRh">🥁 Грати в ритмі (як гра)</button>${s.yt ? '<button class="big" id="sgYt">▶ Відео</button>' : ''}${s.full && !s.arranged && !s.mine && !s.audio ? '<button class="big" id="sgArr">🎹 Переробити для синтезатора</button>' : ''}<button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
+        el.innerHTML = `<p class="eyebrow">Пісня</p><h2>${esc(s.name)}</h2>${s.find ? `<div class="card"><h3>🎧 Грати разом з оригіналом</h3><p>Натисни кнопку: пісня відкриється на YouTube у браузері. Увімкни її там, повернись у програму (клавіші <b>Alt + Tab</b>) і грай акорди разом із записом. Підсвічені клавіші й «Натисни: …» підкажуть, що грати.</p><div class="row"><a class="btn main" href="${esc('https://www.youtube.com/results?search_query=' + encodeURIComponent(s.find + ' official'))}" target="_blank" rel="noopener">▶ Увімкнути оригінал (YouTube)</a></div><p class="mut small">Відкриється пошук YouTube: вибери відео самого виконавця (офіційне). Програма запис не скачує і не чує: звук іде з браузера. Якщо акорди під запис звучать фальшиво, напиши, яка пісня.</p></div>` : ''}${s.own ? '<p class="mut small">Власна вправа програми: мелодію й акорди склали ми, це не чужа пісня.</p>' : ''}${s.intro ? `<div class="card"><p>${s.intro}</p>${s.src ? `<p class="src small mut">Джерело акордів: <a href="${esc(s.src[1])}" target="_blank" rel="noopener">${esc(s.src[0])}</a></p>` : ''}</div>` : ''}
+          <div class="row"><button class="main big" id="sgGo">Почати</button><button class="big" id="sgRh">🥁 Грати в ритмі (як гра)</button>${s.yt ? '<button class="big" id="sgYt">▶ Відео</button>' : ''}<button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
           <div class="card"><h3>Як має звучати</h3>
             <p class="mut small">Програма зіграє всю пісню через колонки комп'ютера чи телефона й підсвітить клавіші, які звучать. Синтезатор при цьому нічого не грає.${s.seq ? ' Акорди звучать у ритмі пісні з басом (без мелодії). Темп приблизний: увімкни оригінал і підбери число, щоб збігалося.' : ''}</p>
             <div class="row"><button class="main" id="lsGo" title="Пробіл">▶ Послухати всю пісню</button>
@@ -283,7 +140,6 @@
         $('sgGo').onclick = () => U.go('song', s.id, 'play');
         $('sgRh').onclick = () => U.go('game', 's-' + s.id, 'r');
         if ($('sgYt')) $('sgYt').onclick = () => window.openLink(s.yt);
-        if ($('sgArr')) $('sgArr').onclick = () => { const nid = forSynth(s); U.toast('Готово: гітарні повтори злито в довгі ноти. Стара пісня лишилась у списку.', 8000); U.go('song', nid); };
         $('sgEdit').onclick = () => { window.Setup.form($('sgForm'), s.id, s.setup, draw); $('sgForm').scrollIntoView({ behavior: 'smooth' }); };
         $('sgHow').onclick = () => U.go('setup'); $('sgBack').onclick = () => U.go('songs');
       };
@@ -349,7 +205,7 @@
           // Пісня з кількома частинами різним звуком (s.voices: [[з якого кроку, голос]]) - звук міняється сам.
           const voice = s.voices ? (i => { let v = byTone; s.voices.forEach(([from, w]) => { if (i >= from) v = w; }); return v; }) : byTone;
           if (s.full && s.full.length) {
-            // Додана з файлу пісня: граємо всі ноти файлу, як вони записані (бас тримається, мелодія йде поверх).
+            // Записана пісня: граємо всі ноти, як вони записані (бас тримається, мелодія йде поверх).
             const ev = [], marks = new Set(); let total = 0;
             for (let i = 0; i < s.full.length; i += 4) {
               const [n, t, d, k] = s.full.slice(i, i + 4), e = { t, n: [n], d, v: n < 55 ? 0.3 : 0.38, voice: byTone };
@@ -362,7 +218,7 @@
               if (i < 0) return end();
               kb.clear('next'); kb.blabelsClear();
               (Array.isArray(steps[i]) ? steps[i] : [steps[i]]).forEach(n => { kb.mark(n, 'next'); kb.blabel(n, nm(n)); });
-              $('lsNow').innerHTML = `${s.mine ? 'Звучить твій запис' : 'Звучить уся пісня з файлу'} · крок ${i + 1} з ${steps.length}`;
+              $('lsNow').innerHTML = `${s.mine ? 'Звучить твій запис' : 'Звучить уся пісня'} · крок ${i + 1} з ${steps.length}`;
             }, byTone === 'piano' ? 0.16 : 0.4);
           }
           if (s.harm && (!$('lsAcc') || $('lsAcc').checked)) {
