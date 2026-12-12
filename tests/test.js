@@ -76,4 +76,16 @@ t('записана гра -> кроки: акорд разом, мелодія 
   const notes = [{ n: 48, t: 0, d: 1 }, { n: 64, t: 0.02, d: 1 }, { n: 67, t: 1, d: 3 }, { n: 72, t: 4, d: 1 }];
   const r = Smf.steps(notes, 'all'); assert.deepStrictEqual(r.steps, [[48, 64], 67, 72]); assert.deepStrictEqual(r.beats, [1, 3, 1]);
 });
+t('ноти з картинки відео: де клавіші, що загорілось, довгі ноти', () => {
+  const V = require('../js/vision.js');
+  const k = V.keys({ x: 100, y: 200 }, { x: 240, y: 200 }, { x: 110, y: 150 }, 420, 60); // біла клавіша 20 px
+  assert.strictEqual(k.find(q => q.n === 60).x, 100); assert.strictEqual(k.find(q => q.n === 72).x, 240);
+  assert.deepStrictEqual([k.find(q => q.n === 61).x, k.find(q => q.n === 61).y], [110, 150]);
+  assert.ok(!k.some(q => q.n === 65 && q.y === 150)); assert.ok(k.some(q => q.n === 59) && k[0].x >= 10);
+  assert.ok(V.lit([80, 140, 230], [240, 240, 240]) && !V.lit([120, 120, 120], [240, 240, 240]) && !V.lit([238, 240, 236], [240, 240, 240]));
+  const r = V.rest([{}, {}, {}, { black: true }], [[240, 240, 240], [80, 140, 230], [238, 238, 238], [20, 20, 20]]);
+  assert.ok(V.lit([80, 140, 230], r[1]) && !V.lit([240, 240, 240], r[1]) && r[3][0] === 20);
+  const tr = V.tracker(); [[0, []], [0.1, [60]], [0.2, [60, 64]], [0.3, [60, 64]], [0.4, [64]], [0.5, []]].forEach(([t, s]) => tr.frame(t, new Set(s)));
+  assert.deepStrictEqual(tr.finish(0.6).map(x => [x.n, x.t, +x.d.toFixed(2)]), [[60, 0.1, 0.3], [64, 0.2, 0.3]]);
+});
 console.log(`\nУсе гаразд: ${ok} перевірок.`);

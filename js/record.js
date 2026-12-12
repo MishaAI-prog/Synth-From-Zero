@@ -38,7 +38,8 @@
         <div class="row"><input id="rcUrl" placeholder="встав посилання на відео (https://…)" maxlength="300" style="flex:1;min-width:14em" value="${esc(draft.url || '')}"><button id="rcOpen">▶ Показати відео</button></div>
         <div id="rcVid"></div>
         <p class="mut small">Відео YouTube грає прямо тут: перемикатися в браузер не треба. Постав паузу чи повільнішу швидкість, щоб устигати. Посилання іншого сайту відкриється в браузері.</p></div>
-      <div class="card"><h3>2. Запис</h3>
+      <div id="rcVision"></div>
+      <div class="card"><h3>2. Запис із синтезатора</h3>
         <div id="rcWarn"></div>
         <div class="row"><button class="main big" id="rcGo">● Почати запис</button><button class="ghost" id="rcAgain" hidden>↺ Почати заново</button><span id="rcInfo" class="mut small"></span></div>
         <p class="mut small">Запис почнеться з першої клавіші, яку ти натиснеш. Можна грати обома руками. Довгі паузи (коли ставиш відео на паузу) програма сама скоротить.</p>
@@ -104,6 +105,10 @@
       delete st.ui.recDraft; St.save();
       U.toast('Збережено: ' + name + '. Тепер її можна вчити в «Мої пісні».', 7000); U.go('song', id);
     };
-    return () => { off(); clearInterval(timer); window.Sound.stop(); };
+    const offVision = window.Vision.mount($('rcVision'), {
+      video: () => $('rcVid').querySelector('iframe'),
+      done: notes => { if (on) stop(); rec = notes; $('rcSave').hidden = false; $('rcAgain').hidden = false; if (!$('rcName').value.trim()) $('rcName').value = 'Пісня з відео ' + (st.songs.filter(s => s.mine).length + 1); info(); $('rcSave').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+    });
+    return () => { offVision(); off(); clearInterval(timer); window.Sound.stop(); };
   };
 })();

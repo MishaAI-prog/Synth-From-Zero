@@ -157,11 +157,32 @@
           <p class="src small mut">Джерело: <a href="https://www.adorama.com/col/productManuals/CSCTS300.pdf" target="_blank" rel="noopener">інструкція Casio CT-S300 (PDF)</a> - ритм і темп EN-24, Rhythm Volume EN-25, ACMP і акорди EN-27…EN-28, список ритмів EN-45.</p>
         </details>`;
       };
+      // Повтор шматка: щоб вивчити початок, середину чи будь-яке важке місце, граючи його по колу.
+      let loopStop = () => {};
+      const loopRow = () => {
+        if (s.seq) return '';
+        const n = view(s, handOf(s)).steps.length; if (n < 2) return '';
+        const [a, b] = loopRange(n);
+        return `<div class="card" id="lpCard"><h3>🔁 Повторювати шматок</h3>
+          <div class="row"><label class="small">з кроку <input id="lpA" type="number" min="1" max="${n}" value="${a}" style="width:5em"></label>
+            <label class="small">до кроку <input id="lpB" type="number" min="1" max="${n}" value="${b}" style="width:5em"></label><span class="mut small">усього кроків: ${n}</span></div>
+          <div class="row"><button class="ghost small" data-part="0">Початок</button><button class="ghost small" data-part="1">Середина</button><button class="ghost small" data-part="2">Кінець</button>
+            <button class="ghost small" data-part="prev">← Попередній шматок</button><button class="ghost small" data-part="next">Наступний шматок →</button></div>
+          <div class="row"><button id="lpHear">▶ Слухати по колу</button><button class="main" id="lpLearn">🔁 Вчити по колу</button></div>
+          <div id="lpBox"></div></div>`;
+      };
+      const loopRange = n => {
+        const saved = (st.ui.loop || {})[s.id] || [1, 8];
+        const a = Math.max(1, Math.min(n, Math.round(saved[0]) || 1));
+        return [a, Math.max(a, Math.min(n, Math.round(saved[1]) || n))];
+      };
       const draw = () => {
+        loopStop(); loopStop = () => {};
         el.innerHTML = `<p class="eyebrow">Пісня</p><h2>${esc(s.name)}</h2>${s.find ? `<div class="card"><h3>🎧 Грати разом з оригіналом</h3><p>Натисни кнопку: пісня відкриється на YouTube у браузері. Увімкни її там, повернись у програму (клавіші <b>Alt + Tab</b>) і грай акорди разом із записом. Підсвічені клавіші й «Натисни: …» підкажуть, що грати.</p><div class="row"><a class="btn main" href="${esc('https://www.youtube.com/results?search_query=' + encodeURIComponent(s.find + ' official'))}" target="_blank" rel="noopener">▶ Увімкнути оригінал (YouTube)</a></div><p class="mut small">Відкриється пошук YouTube: вибери відео самого виконавця (офіційне). Програма запис не скачує і не чує: звук іде з браузера. Якщо акорди під запис звучать фальшиво, напиши, яка пісня.</p></div>` : ''}${s.own ? '<p class="mut small">Власна вправа програми: мелодію й акорди склали ми, це не чужа пісня.</p>' : ''}${s.intro ? `<div class="card"><p>${s.intro}</p>${s.src ? `<p class="src small mut">Джерело акордів: <a href="${esc(s.src[1])}" target="_blank" rel="noopener">${esc(s.src[0])}</a></p>` : ''}</div>` : ''}
           <div class="row"><button class="main big" id="sgGo">Почати</button><button class="big" id="sgRh">🥁 Грати в ритмі (як гра)</button>${s.yt ? '<button class="big" id="sgYt">▶ Відео</button>' : ''}<button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
           <div id="sgVid"></div>
           ${handsRow()}
+          ${loopRow()}
           <div class="card"><h3>Як має звучати</h3>
             <p class="mut small">Програма зіграє всю пісню через колонки комп'ютера чи телефона й підсвітить клавіші, які звучать. Синтезатор при цьому нічого не грає.${s.seq ? ' Акорди звучать у ритмі пісні з басом (без мелодії). Темп приблизний: увімкни оригінал і підбери число, щоб збігалося.' : ''}</p>
             <div class="row"><button class="main" id="lsGo" title="Пробіл">▶ Послухати всю пісню</button>
@@ -224,7 +245,67 @@
         const toEv = (st2, bt) => { let t = 0; return st2.map((x, i) => { const e = { t, n: Array.isArray(x) ? x : [x], d: (bt[i] || 1) * 0.92 }; t += bt[i] || 1; return e; }); };
         const nm = s.flats ? N.nameFlat : N.name, say = i => (hand === 'right' && s.say && s.say[i]) || (Array.isArray(steps[i]) ? steps[i].map(nm).join(' + ') : nm(steps[i]));
         let on = false;
-        const end = () => { on = false; fallStop(); kb.clear('next'); kb.blabelsClear(); $('lsGo').textContent = '▶ Послухати всю пісню'; $('lsNow').textContent = ''; };
+        let turn = 0, again = 0, stopLearn = null;
+        const end = () => { on = false; turn++; clearTimeout(again); fallStop(); kb.clear('next'); kb.blabelsClear(); $('lsGo').textContent = '▶ Послухати всю пісню'; $('lsNow').textContent = ''; if ($('lpHear')) $('lpHear').textContent = '▶ Слухати по колу'; };
+        if ($('lpCard')) {
+          const n = steps.length, V0 = v0h;
+          const read = () => {
+            st.ui.loop = st.ui.loop || {}; st.ui.loop[s.id] = [+$('lpA').value, +$('lpB').value];
+            const [a, b] = loopRange(n); $('lpA').value = a; $('lpB').value = b; st.ui.loop[s.id] = [a, b]; St.save();
+            return [a - 1, b];
+          };
+          const quiet = () => { if (on) { window.Sound.stop(); end(); } };
+          const noLearn = () => { if (stopLearn) { stopLearn(); stopLearn = null; } $('lpBox').innerHTML = ''; $('lpLearn').textContent = '🔁 Вчити по колу'; };
+          // Ноти шматка: для записаної пісні - усі, як записані; інакше - по кроках.
+          const piece = (a, b) => {
+            if (V0.full && V0.full.length) {
+              const ev = [], seen = new Set();
+              for (let i = 0; i < V0.full.length; i += 4) {
+                const [note, t, d, k] = V0.full.slice(i, i + 4); if (k < a || k >= b) continue;
+                const e = { t, n: [note], d, v: note < 55 ? 0.3 : 0.38, voice: 'piano' }; if (!seen.has(k)) { seen.add(k); e.mark = k; } ev.push(e);
+              }
+              const t0 = Math.min(...ev.map(e => e.t)); ev.forEach(e => { e.t -= t0; });
+              return ev;
+            }
+            const ev = toEv(steps.slice(a, b), V0.beats.slice(a, b)); ev.forEach((e, i) => { e.mark = a + i; e.v = 0.4; e.voice = 'piano'; });
+            return ev;
+          };
+          const hear = () => {
+            const [a, b] = read(), ev = piece(a, b); if (!ev.length) return;
+            const total = Math.max(...ev.map(e => e.t + e.d)), mine = turn;
+            fallStop(); fallStart(ev);
+            window.Sound.playEvents(ev, total, Math.round((s.bpm || 80) * tempoOf(s.id)), i => {
+              if (!$('lsKb') || mine !== turn) return;
+              kb.clear('next'); kb.blabelsClear();
+              if (i < 0) { fallStop(); again = setTimeout(hear, 800); return; }
+              [].concat(steps[i]).forEach(x => { kb.mark(x, 'next'); kb.blabel(x, nm(x)); });
+              $('lsNow').innerHTML = `По колу кроки ${a + 1}–${b} · зараз ${i + 1}`;
+            }, 0.16);
+          };
+          const learn = () => {
+            const [a, b] = read(); let round = 1;
+            const one = () => {
+              if (!$('lpBox')) return;
+              if (stopLearn) stopLearn();
+              stopLearn = window.Steps.run($('lpBox'), {
+                text: `<b>Коло ${round}</b> · кроки ${a + 1}–${b}. Грай по порядку, потім почнеться знову.`,
+                play: steps.slice(a, b), beats: V0.beats.slice(a, b), hold: V0.hold && V0.hold.slice(a, b), bpm: Math.round((s.bpm || 80) * tempoOf(s.id)), flats: s.flats
+              }, { done: () => { round++; one(); } });
+            };
+            one(); $('lpLearn').textContent = '✕ Закінчити повтор'; $('lpBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          };
+          $('lpHear').onclick = () => { if (on) return quiet(); noLearn(); on = true; $('lpHear').textContent = '■ Зупинити'; $('lsGo').textContent = '■ Зупинити'; hear(); $('lsKb').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+          $('lpLearn').onclick = () => { if (stopLearn) return noLearn(); quiet(); learn(); };
+          const restart = () => { quiet(); noLearn(); };
+          $('lpA').onchange = () => { if (+$('lpB').value < +$('lpA').value) $('lpB').value = +$('lpA').value + 7; read(); restart(); };
+          $('lpB').onchange = () => { read(); restart(); };
+          el.querySelectorAll('#lpCard [data-part]').forEach(btn => { btn.onclick = () => {
+            const [a, b] = read(), len = b - a, p = btn.dataset.part;
+            const from = p === 'next' ? (b >= n ? 0 : b) : p === 'prev' ? Math.max(0, a - len) : p === '0' ? 0 : p === '1' ? Math.max(0, Math.floor((n - len) / 2)) : Math.max(0, n - len);
+            $('lpA').value = from + 1; $('lpB').value = Math.min(n, from + len); read(); restart();
+          }; });
+          loopStop = () => { turn++; clearTimeout(again); if (stopLearn) { stopLearn(); stopLearn = null; } };
+        } else loopStop = () => { turn++; clearTimeout(again); };
         $('lsGo').onclick = () => {
           if (on) { window.Sound.stop(); return end(); }
           on = true; $('lsGo').textContent = '■ Зупинити';
@@ -309,7 +390,7 @@
         };
       };
       draw();
-      return () => { document.onkeydown = null; };
+      return () => { loopStop(); window.Sound.stop(); document.onkeydown = null; };
     }
     const parts = [], hand = handOf(s), V = view(s, hand), SS = N.seq(V.steps), two = hand === 'both', speed = Math.round((s.bpm || 80) * tempoOf(s.id));
     const cuts = s.split && hand === 'right' ? [0, s.split, SS.length] : [0, SS.length], starts = [];

@@ -60,7 +60,7 @@ class Synth : Form {
             Directory.CreateDirectory(data);
             string root = Path.GetFullPath(Path.Combine(Application.StartupPath, ".."));
             if (!File.Exists(Path.Combine(root, "index.html"))) throw new Exception("Поруч немає файлу index.html. Не забирай теку program з теки програми.");
-            var opt = new CoreWebView2EnvironmentOptions("--disable-features=ElasticOverscroll,OverscrollHistoryNavigation");
+            var opt = new CoreWebView2EnvironmentOptions("--disable-features=ElasticOverscroll,OverscrollHistoryNavigation --disable-direct-composition-video-overlays"); // без другого прапорця знімок відео виходить чорним
             await web.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null, data, opt));
             CoreWebView2 c = web.CoreWebView2;
             c.SetVirtualHostNameToFolderMapping(Host, root, CoreWebView2HostResourceAccessKind.Deny);
@@ -95,6 +95,7 @@ class Synth : Form {
                 if (m == "full") Full(!full); else if (m == "quit") Close(); else if (m == "check") Check(c, root, true);
                 else if (m.StartsWith("save:", StringComparison.Ordinal)) Save(data, m.Substring(5));
                 else if (m.StartsWith("midi:", StringComparison.Ordinal) && m.Length < 80) Log(m);
+                else if (m.StartsWith("shot:", StringComparison.Ordinal) && m.Length < 80) Shot(c, m.Substring(5));
             };
             string prog = Path.Combine(data, "progress.json");
             if (File.Exists(prog)) try {
@@ -121,6 +122,36 @@ class Synth : Form {
             var old = new DirectoryInfo(bk).GetFiles("progress-*.json"); Array.Sort(old, (a, b) => string.CompareOrdinal(b.Name, a.Name));
             for (int i = 30; i < old.Length; i++) try { old[i].Delete(); } catch (Exception) { }
         } catch (Exception) { }
+    }
+
+    // ---------- Знімок відео для «Ноти прямо з відео» ----------
+    // Знімаємо лише вміст ВЛАСНОГО вікна програми (не екран), вирізаємо ділянку з відео й віддаємо сторінці.
+    // На диск нічого не пишемо й нікуди не надсилаємо.
+    async void Shot(CoreWebView2 c, string rect) {
+        string msg = "shot:";
+        try {
+            string[] p = rect.Split(',');
+            double[] v = new double[4];
+            for (int i = 0; i < 4; i++) v[i] = double.Parse(p[i], System.Globalization.CultureInfo.InvariantCulture);
+            using (var all = new MemoryStream()) {
+                await c.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, all);
+                all.Position = 0;
+                using (var img = new Bitmap(all)) {
+                    var src = Rectangle.Intersect(new Rectangle((int)(v[0] * img.Width), (int)(v[1] * img.Height), (int)(v[2] * img.Width), (int)(v[3] * img.Height)), new Rectangle(0, 0, img.Width, img.Height));
+                    if (src.Width > 20 && src.Height > 20) {
+                        int w = Math.Min(960, src.Width), h = Math.Max(1, src.Height * w / src.Width);
+                        using (var cut = new Bitmap(w, h))
+                        using (var g = Graphics.FromImage(cut))
+                        using (var o = new MemoryStream()) {
+                            g.DrawImage(img, new Rectangle(0, 0, w, h), src, GraphicsUnit.Pixel);
+                            cut.Save(o, System.Drawing.Imaging.ImageFormat.Jpeg);
+                            msg += Convert.ToBase64String(o.ToArray());
+                        }
+                    }
+                }
+            }
+        } catch (Exception) { }
+        try { c.PostWebMessageAsString(msg); } catch (Exception) { }
     }
 
     // ---------- Автооновлення ----------
