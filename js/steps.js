@@ -31,6 +31,7 @@
       <div id="msg" class="msg" aria-live="polite">${step.rhythm ? 'Натисни «Почати з метрономом».' : 'Я слухаю.'}</div>
       <p class="rot small mut">↻ Поверни телефон горизонтально: клавіші будуть більші.</p>
       <div id="now" class="now"></div>
+      <div id="hold" class="holdbar" hidden><i></i><span></span></div>
       <div id="kb"></div>
       <div class="row">
         ${step.rhythm ? '<button class="main" id="go">Почати з метрономом</button>' : ''}
@@ -43,6 +44,24 @@
     offs.push(kb.destroy);
     const msg = (t, c) => { const m = $('msg'); m.innerHTML = t; m.className = 'msg ' + (c || ''); };
     let f, srcs, times, vels, finished, stopMetro = null, armed = !step.rhythm;
+    // Довгі ноти (step.hold - тривалість кожного кроку в долях): клавішу треба тримати, доки не заповниться смужка.
+    const LONG = 1.5, isLong = i => !step.rhythm && step.hold && step.hold[i] >= LONG;
+    let holding = null;
+    function holdEnd(text, c) {
+      if (!holding) return; clearTimeout(holding.timer); holding = null;
+      const h = $('hold'); if (!h) return;
+      if (text) { h.className = 'holdbar ' + (c || ''); h.querySelector('span').textContent = text; const i = h.querySelector('i'); i.style.transition = 'none'; i.style.width = c === 'good' ? '100%' : '0'; }
+      else h.hidden = true;
+    }
+    function holdStart(i) {
+      holdEnd(); if ($('hold')) $('hold').hidden = true;
+      if (!isLong(i)) return;
+      const ms = step.hold[i] * 60000 / (step.bpm || 60), h = $('hold'), bar = h.querySelector('i');
+      h.hidden = false; h.className = 'holdbar'; h.querySelector('span').textContent = 'Тримай…';
+      bar.style.transition = 'none'; bar.style.width = '0'; void bar.offsetWidth; bar.style.transition = `width ${Math.round(ms)}ms linear`; bar.style.width = '100%';
+      holding = { notes: [].concat(target[i]), t0: performance.now(), ms, timer: setTimeout(() => holdEnd('✓ Дотримано. Можна відпускати.', 'good'), ms * 0.85) };
+    }
+    offs.push(() => holding && clearTimeout(holding.timer));
     const beatsAt = step.beats ? step.beats.reduce((a, b, i) => (a.push(i ? a[i - 1] + step.beats[i - 1] : 0), a), []) : null;
     function paint() {
       kb.clear('next'); kb.fingersClear(); kb.blabelsClear(); $('now').innerHTML = '';
@@ -51,7 +70,7 @@
       const w = target[f.i]; if (w === undefined) return;
       const ws = Array.isArray(w) ? w : [w];
       ws.forEach(n => { kb.mark(n, 'next'); kb.blabel(n, (step.flats ? N.nameFlat : N.name)(n)); });
-      $('now').innerHTML = `Натисни: <b>${U.esc(sayStep(step, f.i))}</b>${target[f.i + 1] !== undefined ? `<span class="nx2">далі: ${U.esc(sayStep(step, f.i + 1))}</span>` : ''}`;
+      $('now').innerHTML = `${isLong(f.i) ? 'Натисни й тримай' : 'Натисни'}: <b>${U.esc(sayStep(step, f.i))}</b>${target[f.i + 1] !== undefined ? `<span class="nx2">далі: ${U.esc(sayStep(step, f.i + 1))}</span>` : ''}`;
       const fg = step.fingers && step.fingers[f.i];
       if (fg != null) { const parts = String(fg).split('-'); ws.forEach((n, k) => kb.finger(n, parts.length === ws.length ? parts[k] : parts[0])); }
     }
@@ -59,6 +78,7 @@
       f = N.follower(target, { anyOctave: step.anyOctave }); srcs = new Set(); times = []; vels = []; finished = false;
       if (stopMetro) { stopMetro(); stopMetro = null; }
       armed = !step.rhythm;
+      holdEnd(); if ($('hold')) $('hold').hidden = true;
       paint();
       msg(step.rhythm ? 'Натисни «Почати з метрономом».' : step.staff ? 'Яка це нота? Зіграй її.' : 'Я слухаю.');
     }
@@ -99,7 +119,11 @@
       }
     }
     offs.push(M.listen(e => {
-      if (e.type === 'off') { f && f.release(e.n); return; }
+      if (e.type === 'off') {
+        f && f.release(e.n);
+        if (holding && holding.notes.includes(e.n)) holdEnd('Відпущено зарано: довгу ноту треба тримати, доки смужка не заповниться.', 'warn');
+        return;
+      }
       if (e.type !== 'on' || finished) return;
       if (e.src === 'midi') St.played();
       if (!armed) { msg('Спершу натисни «Почати з метрономом», тоді я рахую.'); return; }
@@ -123,6 +147,7 @@
       if (St.real() && e.src === 'midi') { const k = St.st.keys[e.n] = St.st.keys[e.n] || [0, 0]; k[0]++; }
       times.push(e.t); vels.push(e.vel);
       if (r.type === 'done') return finish();
+      holdStart(f.i - 1);
       paint();
       msg(step.sayNames || step.staff ? `✓ ${N.name(e.n)}` : step.vel ? `✓ сила ${e.vel} (${N.loud(e.vel)})` : '✓', 'good');
     }));

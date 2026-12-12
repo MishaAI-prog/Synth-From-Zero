@@ -103,11 +103,14 @@
     const r = window.Smf.steps(learn, hand || 'top');
     // Усі ноти файлу з їхньою справжньою довжиною (бас і мелодія разом) - щоб «Послухати» звучало як у файлі.
     // [нота, початок, довжина, номер кроку] у долях; номер кроку - як групує Smf.steps (ноти разом < 0,08 долі).
-    const full = []; let gi = -1, gt = -1e9;
-    for (const x of notes) { if (x.t - gt >= 0.08) { gi++; gt = x.t; } if (full.length < 24000) full.push(x.n, Math.round(x.t * 1000) / 1000, Math.round(Math.max(0.1, x.d) * 1000) / 1000, gi); }
+    const full = []; let gi = -1;
+    // hold - скільки тримати кожен крок (довжина найдовшої його ноти, але не довше, ніж до наступного кроку).
+    const at = [], hold = [];
+    for (const x of learn) { if (!at.length || x.t - at[at.length - 1] >= 0.08) { at.push(x.t); hold.push(x.d); } else hold[hold.length - 1] = Math.max(hold[hold.length - 1], x.d); }
+    for (const x of notes) { while (gi + 1 < at.length && at[gi + 1] <= x.t + 0.08) gi++; if (full.length < 24000) full.push(x.n, Math.round(x.t * 1000) / 1000, Math.round(Math.max(0.1, x.d) * 1000) / 1000, gi); }
     const name = (m.name || fname.split('/').pop().replace(NOTE_EXT, '')).trim().slice(0, 60) || 'Пісня';
     const id = 'u' + Date.now() + Math.floor(Math.random() * 1000);
-    const sg = { id, name, steps: r.steps.slice(0, 2000), beats: r.beats.slice(0, 2000), bpm: Math.min(200, Math.max(40, m.bpm)), full };
+    const sg = { id, name, steps: r.steps.slice(0, 2000), beats: r.beats.slice(0, 2000), hold: hold.map((d, i) => Math.round(Math.min(d, r.beats[i] || d) * 4) / 4).slice(0, 2000), bpm: Math.min(200, Math.max(40, m.bpm)), full };
     if (warn) sg.warn = warn;
     st.songs.push(sg);
     return { id, name, n: Math.min(2000, r.steps.length), warn };
@@ -335,7 +338,7 @@
             const ev = [], marks = new Set(); let total = 0;
             for (let i = 0; i < s.full.length; i += 4) {
               const [n, t, d, k] = s.full.slice(i, i + 4), e = { t, n: [n], d, v: n < 55 ? 0.3 : 0.38, voice: byTone };
-              if (k < steps.length && !marks.has(k)) { marks.add(k); e.mark = k; }
+              if (k >= 0 && k < steps.length && !marks.has(k)) { marks.add(k); e.mark = k; }
               ev.push(e); total = Math.max(total, t + d);
             }
             setTimeout(() => fallStart(ev), 0);
@@ -399,7 +402,7 @@
     const parts = [], SS = stepsOf(s), two = both(s);
     const cuts = s.split ? [0, s.split, SS.length] : [0, SS.length], starts = [];
     for (let c = 0; c < cuts.length - 1; c++) for (let i = cuts[c]; i < cuts[c + 1]; i += 8) starts.push([i, Math.min(i + 8, cuts[c + 1])]);
-    for (const [i, j] of starts) parts.push({ text: s.chords ? (s.split && i >= s.split ? `Частина ${parts.length + 1}. Тепер із басом: спершу низька нота лівою рукою, потім акорд правою.` : `Частина ${parts.length + 1}. Акорди по черзі правою рукою: натисни підсвічені клавіші разом.`) : two ? `Частина ${parts.length + 1}. Обидві руки: права - мелодія, ліва - низька нота на початку такту (натискай разом із нотою мелодії).` : `Частина ${parts.length + 1}. Грай ноти по черзі, підсвічена клавіша - наступна.`, play: SS.slice(i, j), say: s.say && s.say.slice(i, j), flats: !!s.flats, beats: s.beats && s.beats.slice(i, j), bpm: Math.round((s.bpm || 80) * 0.6) });
+    for (const [i, j] of starts) parts.push({ text: s.chords ? (s.split && i >= s.split ? `Частина ${parts.length + 1}. Тепер із басом: спершу низька нота лівою рукою, потім акорд правою.` : `Частина ${parts.length + 1}. Акорди по черзі правою рукою: натисни підсвічені клавіші разом.`) : two ? `Частина ${parts.length + 1}. Обидві руки: права - мелодія, ліва - низька нота на початку такту (натискай разом із нотою мелодії).` : `Частина ${parts.length + 1}. Грай ноти по черзі, підсвічена клавіша - наступна.`, play: SS.slice(i, j), say: s.say && s.say.slice(i, j), flats: !!s.flats, beats: s.beats && s.beats.slice(i, j), hold: (s.hold || s.beats || []).slice(i, j), bpm: Math.round((s.bpm || 80) * 0.6) });
     const rec = []; let t0 = 0;
     const offRec = window.Midi.listen(e => {
       if ((e.type !== 'on' && e.type !== 'off') || rec.length > 4000) return;

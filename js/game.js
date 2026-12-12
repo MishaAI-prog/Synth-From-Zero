@@ -63,7 +63,7 @@
       stop(); alive = true;
       const { cv, g, keyX } = setup(cur.notes);
       // кожна нота має «час» у долях; падає з постійною швидкістю, але зупиняється на лінії, поки не зіграно
-      let at = 0; const items = cur.notes.map((x, i) => { const it = { notes: Array.isArray(x) ? x : [x], t: at, ok: false, first: true }; at += cur.beats[i] || 1; return it; });
+      let at = 0; const items = cur.notes.map((x, i) => { const it = { notes: Array.isArray(x) ? x : [x], t: at, len: cur.beats[i] || 1, ok: false, first: true }; at += cur.beats[i] || 1; return it; });
       let idx = 0, shift = 0, hits = 0, miss = 0, last = performance.now(), test = false;
       const speed = 1.4; // доль за секунду
       const f = N.follower(cur.notes);
@@ -94,7 +94,7 @@
           const it = items[i], y = line - (it.t - shift) * pxPerBeat; if (y < -40) break;
           for (const n of it.notes) {
             const kx = keyX(n); if (!kx) continue;
-            const h = 22 * devicePixelRatio;
+            const h = Math.max(22 * devicePixelRatio, it.len >= 1.5 ? it.len * pxPerBeat - 6 * devicePixelRatio : 0);   // довга нота - довга плитка
             g.fillStyle = i === idx ? (it.first ? '#5fd69d' : '#ff8f84') : kx[2] ? '#b9a8ff' : '#72c8ff';
             g.beginPath(); g.roundRect(kx[0] + 2, y - h, kx[1] - 4, h, 6 * devicePixelRatio); g.fill();
             if (st.labels) { g.fillStyle = '#111'; g.font = `${11 * devicePixelRatio}px Segoe UI`; g.textAlign = 'center'; g.fillText(N.name(n), kx[0] + kx[1] / 2, y - 6 * devicePixelRatio); }
