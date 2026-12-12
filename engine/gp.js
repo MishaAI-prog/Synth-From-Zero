@@ -1,7 +1,8 @@
 // Читаємо ноти з файлів Guitar Pro 7/8 (.gp). Такий файл - zip-архів, а в ньому Content/score.gpif (XML).
 // Лише читаємо байти файлу, нікуди не надсилаємо. Повертаємо те саме, що Smf.parse: { notes, bpm, name }.
 // Висоту ноти беремо з самого файлу (Midi або ConcertPitch), а якщо там лише лад і струна - рахуємо зі строю
-// струн і каподастра. Барабани пропускаємо. Повтори (репризи) не розгортаємо: ноти йдуть так, як написані.
+// струн і каподастра. Це вже реальна висота звуку: «Transpose» доріжки (гітара записується на октаву вище) не чіпаємо.
+// У ConcertPitch октави рахуються на одну більше, ніж зазвичай (Фа першої октави, MIDI 65, там «F5») - перевірено на файлах alphaTab. Барабани пропускаємо. Повтори (репризи) не розгортаємо: ноти йдуть так, як написані.
 (function (root) {
   const X = root.Mxml || (typeof require !== 'undefined' ? require('./mxml.js') : null);
   const { tree, kid, kids, txt } = X;
@@ -29,17 +30,15 @@
       const tun = prop(staff, 'Tuning') || prop(tr, 'Tuning');
       const capo = prop(staff, 'CapoFret') || prop(tr, 'CapoFret');
       const iset = kid(tr, 'InstrumentSet'), type = txt(kid(iset, 'Type'));
-      const xp = kid(tr, 'Transpose');
       return {
         tuning: tun ? ids(kid(tun, 'Pitches')) : [], capo: capo ? +txt(kid(capo, 'Fret')) || 0 : 0,
-        drums: /drum|percussion/i.test(type) || /drum|percussion/i.test(txt(kid(tr, 'Name'))) && !tun,
-        shift: xp ? (+txt(kid(xp, 'Octave')) || 0) * 12 + (+txt(kid(xp, 'Chromatic')) || 0) : 0
+        drums: /drum|percussion/i.test(type) || /drum|percussion/i.test(txt(kid(tr, 'Name'))) && !tun
       };
     });
     const pitch = (note, tk) => {
       const mi = prop(note, 'Midi'); if (mi && txt(kid(mi, 'Number')) !== '') return +txt(kid(mi, 'Number'));
-      const cp = prop(note, 'ConcertPitch') || prop(note, 'TransposedPitch');
-      if (cp) { const p = kid(cp, 'Pitch'), st = STEP[txt(kid(p, 'Step')).toUpperCase()]; if (st !== undefined) return (+txt(kid(p, 'Octave')) + 1) * 12 + st + (ACC[txt(kid(p, 'Accidental'))] || 0); }
+      const cp = prop(note, 'ConcertPitch');
+      if (cp) { const p = kid(cp, 'Pitch'), st = STEP[txt(kid(p, 'Step')).toUpperCase()]; if (st !== undefined) return +txt(kid(p, 'Octave')) * 12 + st + (ACC[txt(kid(p, 'Accidental'))] || 0); }
       const s = prop(note, 'String'), f = prop(note, 'Fret');
       if (s && f && tk.tuning.length) { const open = tk.tuning[+txt(kid(s, 'String'))]; if (open !== undefined) return open + (+txt(kid(f, 'Fret')) || 0) + tk.capo; }
       return null;
@@ -68,7 +67,6 @@
             for (const nid of ids(kid(b, 'Notes'))) {
               const nt = NOTES[nid]; if (!nt) continue;
               let n = pitch(nt, tk); if (n === null || !(n >= 0 && n < 128)) continue;
-              n += tk.shift;
               const tie = kid(nt, 'Tie'), key = ti + ':' + n;
               if (tie && tie.attrs.destination === 'true' && tied[key]) { tied[key].d = at + d - tied[key].t; continue; }
               const x = { n, t: at, d, vel: 80, tr: ti }; notes.push(x); tied[key] = x;

@@ -133,7 +133,7 @@ const GPIF = `<?xml version="1.0" encoding="utf-8"?><GPIF><Score><Title><![CDATA
 <Beat id="3"><Rhythm ref="3"/><Notes>3</Notes></Beat><Beat id="4"><Rhythm ref="0"/><Notes>4</Notes></Beat><Beat id="5"><Rhythm ref="0"/><Notes>5</Notes></Beat><Beat id="6"><Rhythm ref="0"/><Notes>6</Notes></Beat></Beats>
 <Notes><Note id="0"><Properties>${P('String', '<String>5</String>')}${P('Fret', '<Fret>0</Fret>')}</Properties></Note>
 <Note id="1"><Properties>${P('Midi', '<Number>60</Number>')}</Properties></Note>
-<Note id="2"><Properties>${P('ConcertPitch', '<Pitch><Step>C</Step><Accidental>#</Accidental><Octave>4</Octave></Pitch>')}</Properties></Note>
+<Note id="2"><Properties>${P('ConcertPitch', '<Pitch><Step>C</Step><Accidental>#</Accidental><Octave>5</Octave></Pitch>')}</Properties></Note>
 <Note id="3"><Tie origin="true" destination="false"/><Properties>${P('String', '<String>0</String>')}${P('Fret', '<Fret>3</Fret>')}</Properties></Note>
 <Note id="4"><Tie origin="false" destination="true"/><Properties>${P('String', '<String>0</String>')}${P('Fret', '<Fret>3</Fret>')}</Properties></Note>
 <Note id="5"><Properties>${P('String', '<String>1</String>')}${P('Fret', '<Fret>0</Fret>')}</Properties></Note>
