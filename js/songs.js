@@ -118,7 +118,7 @@
   const grp = s => s.group || (s.base ? 'Вправи програми' : 'Додала сама');
   function listHtml(list) {
     const fav = st.ui.fav || [], hid = st.ui.hide || [];
-    const li = (s, mode) => `<li><button data-s="${esc(s.id)}" class="b2">${esc(s.name)}${starTxt(s.id)}<small>${s.chords ? esc(s.chords.join(' – ')) : s.steps.length + ' кроків'}${s.own ? ' · вправа програми' : s.base ? '' : s.audio ? ' · виписано з аудіо' : ' · додала сама'}</small></button>` +
+    const li = (s, mode) => `<li><button data-s="${esc(s.id)}" class="b2">${esc(s.name)}${starTxt(s.id)}<small>${s.chords ? esc(s.chords.join(' – ')) : s.steps.length + ' кроків'}${s.own ? ' · вправа програми' : s.base ? '' : s.audio ? ' · виписано з аудіо' : s.mine ? ' · записала сама' : ' · додала сама'}</small></button>` +
       (mode === 'hid' ? `<button class="ghost small" data-unhide="${esc(s.id)}" title="Повернути в загальний список">↩ Повернути</button>`
         : `<button class="ghost small favB${mode === 'fav' ? ' on' : ''}" data-fav="${esc(s.id)}" title="${mode === 'fav' ? 'Прибрати з улюблених' : 'В улюблені: буде найпершою'}">${mode === 'fav' ? '★' : '☆'}</button><button class="ghost small" data-hide="${esc(s.id)}" title="Не цікаво: пісня піде в самий низ">🙈</button>`) +
       (s.base ? '' : `<button class="ghost small" data-del="${esc(s.id)}">Видалити</button>`) + '</li>';
@@ -147,7 +147,8 @@
     // пошук угорі, а картки «додати пісню» й «де знайти ноти» - під списком
     const h2 = el.querySelector('h2'), moved = [...el.children].filter(x => x !== h2 && !x.classList.contains('eyebrow') && !x.classList.contains('sgH') && !x.classList.contains('songs') && !x.classList.contains('hidSongs') && !x.classList.contains('sgTip'));
     const addH = document.createElement('h3'); addH.className = 'sgH'; addH.textContent = 'Додати свою пісню'; el.append(addH); moved.forEach(x => el.append(x));
-    h2.insertAdjacentHTML('afterend', '<div class="row"><input id="sgQ" type="search" placeholder="🔎 Знайти пісню за назвою…" maxlength="40" style="flex:1;min-width:12em"></div><p id="sgNone" class="mut" hidden>Нічого не знайшлося.</p>');
+    h2.insertAdjacentHTML('afterend', '<div class="row"><input id="sgQ" type="search" placeholder="🔎 Знайти пісню за назвою…" maxlength="40" style="flex:1;min-width:12em"></div><p id="sgNone" class="mut" hidden>Нічого не знайшлося.</p><div class="row"><button id="sgRec">🎙 Підібрати з відео й записати свою пісню</button></div>');
+    $('sgRec').onclick = () => U.go('record');
     $('sgQ').oninput = () => {
       const q = $('sgQ').value.trim().toLowerCase(); let any = false;
       el.querySelectorAll('ul.songs').forEach(ul => {
@@ -213,7 +214,7 @@
       };
       const draw = () => {
         el.innerHTML = `<p class="eyebrow">Пісня</p><h2>${esc(s.name)}</h2>${s.find ? `<div class="card"><h3>🎧 Грати разом з оригіналом</h3><p>Натисни кнопку: пісня відкриється на YouTube у браузері. Увімкни її там, повернись у програму (клавіші <b>Alt + Tab</b>) і грай акорди разом із записом. Підсвічені клавіші й «Натисни: …» підкажуть, що грати.</p><div class="row"><a class="btn main" href="${esc('https://www.youtube.com/results?search_query=' + encodeURIComponent(s.find + ' official'))}" target="_blank" rel="noopener">▶ Увімкнути оригінал (YouTube)</a></div><p class="mut small">Відкриється пошук YouTube: вибери відео самого виконавця (офіційне). Програма запис не скачує і не чує: звук іде з браузера. Якщо акорди під запис звучать фальшиво, напиши, яка пісня.</p></div>` : ''}${s.audio ? '<div class="card warn-card"><p><b>Ноти виписала програма з аудіо.</b> Можуть бути помилки: зайві або пропущені ноти. Спершу натисни «Послухати всю пісню» нижче й порівняй з оригіналом.</p></div>' : ''}${s.own ? '<p class="mut small">Власна вправа програми: мелодію й акорди склали ми, це не чужа пісня.</p>' : ''}${s.intro ? `<div class="card"><p>${s.intro}</p>${s.find ? `<p><b>Ноти мелодії й MIDI цієї пісні:</b></p><div class="row">${findLinks(s.find)}</div>${FIND_NOTE}` : ''}${s.src ? `<p class="src small mut">Джерело акордів: <a href="${esc(s.src[1])}" target="_blank" rel="noopener">${esc(s.src[0])}</a></p>` : ''}</div>` : ''}
-          <div class="row"><button class="main big" id="sgGo">Почати</button><button class="big" id="sgRh">🥁 Грати в ритмі (як гра)</button><button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
+          <div class="row"><button class="main big" id="sgGo">Почати</button><button class="big" id="sgRh">🥁 Грати в ритмі (як гра)</button>${s.yt ? '<button class="big" id="sgYt">▶ Відео</button>' : ''}<button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
           <div class="card"><h3>Як має звучати</h3>
             <p class="mut small">Програма зіграє всю пісню через колонки комп'ютера чи телефона й підсвітить клавіші, які звучать. Синтезатор при цьому нічого не грає.${s.seq ? ' Акорди звучать у ритмі пісні з басом (без мелодії). Темп приблизний: увімкни оригінал і підбери число, щоб збігалося.' : ''}</p>
             <div class="row"><button class="main" id="lsGo" title="Пробіл">▶ Послухати всю пісню</button>
@@ -232,6 +233,7 @@
         el.querySelectorAll('input[name=hands]').forEach(x => { x.onchange = () => { st.hands = st.hands || {}; st.hands[s.id] = x.value; St.save(); window.Sound.stop(); draw(); }; });
         $('sgGo').onclick = () => U.go('song', s.id, 'play');
         $('sgRh').onclick = () => U.go('game', 's-' + s.id, 'r');
+        if ($('sgYt')) $('sgYt').onclick = () => window.openLink(s.yt);
         $('sgEdit').onclick = () => { window.Setup.form($('sgForm'), s.id, s.setup, draw); $('sgForm').scrollIntoView({ behavior: 'smooth' }); };
         $('sgHow').onclick = () => U.go('setup'); $('sgBack').onclick = () => U.go('songs');
       };
@@ -310,7 +312,7 @@
               if (i < 0) return end();
               kb.clear('next'); kb.blabelsClear();
               (Array.isArray(steps[i]) ? steps[i] : [steps[i]]).forEach(n => { kb.mark(n, 'next'); kb.blabel(n, nm(n)); });
-              $('lsNow').innerHTML = `Звучить уся пісня з файлу · крок ${i + 1} з ${steps.length}`;
+              $('lsNow').innerHTML = `${s.mine ? 'Звучить твій запис' : 'Звучить уся пісня з файлу'} · крок ${i + 1} з ${steps.length}`;
             }, byTone === 'piano' ? 0.16 : 0.4);
           }
           if (s.harm && (!$('lsAcc') || $('lsAcc').checked)) {

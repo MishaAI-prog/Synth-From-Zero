@@ -10,7 +10,7 @@
     if (name !== 'feedback') UI.from = { name, arg };
     const c = cleanup; cleanup = null; if (c) try { c(); } catch (e) { console.error(e); }
     window.Sound.stop();
-    const nav = { today: 'today', session: 'today', place: 'today', course: 'course', lesson: 'course', game: 'game', tools: 'tools', songs: 'songs', song: 'songs', synth: 'synth', setup: 'synth' }[name];
+    const nav = { today: 'today', session: 'today', place: 'today', course: 'course', lesson: 'course', game: 'game', tools: 'tools', songs: 'songs', song: 'songs', record: 'songs', synth: 'synth', setup: 'synth' }[name];
     document.querySelectorAll('nav [data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === nav));
     document.body.classList.remove('menu');
     $('toast').hidden = true; scrollTo(0, 0);
