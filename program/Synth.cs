@@ -89,6 +89,8 @@ class Synth : Form {
                 if (m == "full") Full(!full); else if (m == "quit") Close(); else if (m == "check") Check(c, root, true);
                 else if (m.StartsWith("save:", StringComparison.Ordinal)) Save(data, m.Substring(5));
                 else if (m.StartsWith("midi:", StringComparison.Ordinal) && m.Length < 80) Log(m);
+                else if (m == "dl-list") DlList(c);
+                else if (m.StartsWith("dl-read:", StringComparison.Ordinal) && m.Length < 600) DlRead(c, m.Substring(8));
             };
             string prog = Path.Combine(data, "progress.json");
             if (File.Exists(prog)) try {
@@ -115,6 +117,54 @@ class Synth : Form {
             var old = new DirectoryInfo(bk).GetFiles("progress-*.json"); Array.Sort(old, (a, b) => string.CompareOrdinal(b.Name, a.Name));
             for (int i = 30; i < old.Length; i++) try { old[i].Delete(); } catch (Exception) { }
         } catch (Exception) { }
+    }
+
+    // ---------- Файли нот із «Завантажень» ----------
+    // Програма бачить лише файли нот (.mid, .gp5, .mxl, .zip тощо) у теці «Завантаження» і в її підтеках на один рівень.
+    // Лише читає вибраний файл і передає його сторінці; нічого не змінює, не видаляє й нікуди не надсилає.
+    static readonly string[] NoteExt = { ".mid", ".midi", ".mxl", ".musicxml", ".xml", ".gp", ".gp3", ".gp4", ".gp5", ".gpx", ".zip" };
+    static string Downloads() { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"); }
+    static bool NoteFile(string f) { string e = Path.GetExtension(f).ToLowerInvariant(); return Array.IndexOf(NoteExt, e) >= 0 && e != ".zip" && (e != ".xml" || f.IndexOf("musicxml", StringComparison.OrdinalIgnoreCase) >= 0); }
+    // Архів показуємо лише тоді, коли в ньому є файли нот.
+    static bool NoteZip(string f) {
+        if (Path.GetExtension(f).ToLowerInvariant() != ".zip" || new FileInfo(f).Length > 20000000) return false;
+        try { using (var z = ZipFile.OpenRead(f)) foreach (var en in z.Entries) if (NoteFile(en.FullName)) return true; } catch (Exception) { }
+        return false;
+    }
+    static bool Listed(string f) { return NoteFile(f) || NoteZip(f); }
+    static string Js(string s) {
+        var b = new System.Text.StringBuilder("\"");
+        foreach (char ch in s) { if (ch == '"' || ch == '\\') b.Append('\\').Append(ch); else if (ch < ' ') b.Append("\\u").Append(((int)ch).ToString("x4")); else b.Append(ch); }
+        return b.Append('"').ToString();
+    }
+    async void DlList(CoreWebView2 c) {
+        string json = await Task.Run(() => {
+            try {
+                string dir = Downloads(); if (!Directory.Exists(dir)) return "[]";
+                var list = new System.Collections.Generic.List<FileInfo>();
+                foreach (string f in Directory.GetFiles(dir)) if (Listed(f)) list.Add(new FileInfo(f));
+                foreach (string d in Directory.GetDirectories(dir)) try { foreach (string f in Directory.GetFiles(d)) if (Listed(f)) list.Add(new FileInfo(f)); } catch (Exception) { }
+                list.Sort((a, b) => b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
+                var sb = new System.Text.StringBuilder("["); int n = 0;
+                foreach (var fi in list) {
+                    if (fi.Length > 20000000) continue; if (n++ >= 200) break;
+                    if (n > 1) sb.Append(',');
+                    sb.Append("{\"n\":").Append(Js(fi.FullName.Substring(dir.Length + 1))).Append(",\"s\":").Append(fi.Length).Append(",\"d\":").Append((long)(fi.LastWriteTimeUtc - new DateTime(1970, 1, 1)).TotalMilliseconds).Append('}');
+                }
+                return sb.Append(']').ToString();
+            } catch (Exception) { return "[]"; }
+        });
+        try { c.PostWebMessageAsString("dl-list:" + json); } catch (Exception) { }
+    }
+    async void DlRead(CoreWebView2 c, string rel) {
+        string msg = await Task.Run(() => {
+            try {
+                string dir = Path.GetFullPath(Downloads()), f = Path.GetFullPath(Path.Combine(dir, rel));
+                if (!f.StartsWith(dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(f) || !Listed(f) || new FileInfo(f).Length > 20000000) return "dl-file:{\"err\":1}";
+                return "dl-file:{\"n\":" + Js(rel) + ",\"b\":\"" + Convert.ToBase64String(File.ReadAllBytes(f)) + "\"}";
+            } catch (Exception) { return "dl-file:{\"err\":1}"; }
+        });
+        try { c.PostWebMessageAsString(msg); } catch (Exception) { }
     }
 
     // ---------- Автооновлення ----------

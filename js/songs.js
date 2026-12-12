@@ -47,6 +47,25 @@
   const NOTE_EXT = /\.(midi?|mxl|musicxml|xml|gp|gpx|gp[345])$/i, ZIP_EXT = /\.zip$/i, AUDIO_EXT = /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|webm)$/i;
   let busy = false;
   // Пісня з аудіо: модель сама виписує ноти. Показуємо, скільки вже зроблено.
+  // Файли з «Завантажень» показує й читає Synth.exe (сторінка сама теки не бачить). Лише у вікні програми.
+  const HOST = window.chrome && window.chrome.webview;
+  if (HOST) HOST.addEventListener('message', ev => {
+    const m = typeof ev.data === 'string' ? ev.data : '';
+    if (m.startsWith('dl-list:')) {
+      const ul = document.getElementById('dlList'); if (!ul) return;
+      let list = []; try { list = JSON.parse(m.slice(8)); } catch (e) {}
+      const kb = n => n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' КБ' : (n / 1048576).toFixed(1) + ' МБ';
+      ul.innerHTML = list.length ? list.map(x => `<li><button class="b2" data-dl="${esc(x.n)}">${esc(x.n.split(/[\\/]/).pop())}<small>${esc(x.n.includes('\\') ? 'тека ' + x.n.split('\\')[0] + ' · ' : '')}${kb(x.s)} · ${new Date(x.d).toLocaleDateString('uk-UA')}</small></button></li>`).join('')
+        : '<li class="mut">У «Завантаженнях» немає файлів нот. Спершу скачай ноти в браузері (.mid, .gp5, .gp, .mxl або .zip).</li>';
+      ul.querySelectorAll('[data-dl]').forEach(b => { b.onclick = () => { b.disabled = true; b.querySelector('small').textContent = 'Відкриваю…'; HOST.postMessage('dl-read:' + b.dataset.dl); }; });
+    } else if (m.startsWith('dl-file:')) {
+      let x = {}; try { x = JSON.parse(m.slice(8)); } catch (e) {}
+      if (x.err || !x.b) return U.toast('Не вдалося відкрити файл із «Завантажень».', 6000);
+      const bin = atob(x.b), b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+      const sel = document.getElementById('hand');
+      addFile(new File([b], x.n.split(/[\\/]/).pop()), sel ? sel.value : 'top');
+    }
+  });
   async function addAudio(f, hand) {
     if (busy) return U.toast('Зачекай, попередня пісня ще розпізнається.');
     if (f.size > 60e6) return U.toast('Аудіофайл завеликий (більше 60 МБ).', 6000);
@@ -139,6 +158,9 @@
         <label class="small">Що вчити: <select id="hand"><option value="top">лише мелодію (права рука)</option><option value="all">усі ноти</option><option value="low">лише бас (ліва рука)</option></select></label></div>
         <p class="mut small">Файл лишається на цьому пристрої, нікуди не надсилається. Барабани з файлу не беру. До кожної пісні можна записати, який тембр і темп ставити на синтезаторі.</p>
         <div class="row"><button class="ghost" id="toSetup">Як налаштувати синтезатор</button></div></div>
+      ${HOST ? `<div class="card"><h3>📥 Файли нот із «Завантажень»</h3>
+        <p class="mut small">Скачала ноти в браузері? Вони лежать у теці «Завантаження». Натисни кнопку: програма покаже лише файли нот (.mid, .gp5, .gp, .mxl, .zip), найновіші зверху. Інші файли вона не бачить і нічого в теці не змінює.</p>
+        <div class="row"><button class="main" id="dlShow">📂 Показати файли нот</button></div><ul class="songs" id="dlList"></ul></div>` : ''}
       <div class="card"><h3>Де знайти ноти пісні</h3>
         <div class="row"><input id="fq" placeholder="виконавець і назва пісні" maxlength="80" style="flex:1;min-width:12em"></div>
         <div class="row" id="fl">${findLinks('')}</div>
@@ -157,6 +179,7 @@
       });
       $('sgNone').hidden = any;
     };
+    if ($('dlShow')) $('dlShow').onclick = () => { $('dlList').innerHTML = '<li class="mut">Шукаю…</li>'; HOST.postMessage('dl-list'); };
     $('mf').onchange = () => { const f = $('mf').files[0]; if (f) addFile(f, $('hand').value); };
     $('toSetup').onclick = () => U.go('setup');
     const fl = () => { const q = $('fq').value.trim(); $('fl').innerHTML = findLinks(q); $('fl').querySelectorAll('a').forEach(a => { a.onclick = e => { if (!q) { e.preventDefault(); U.toast('Спершу напиши назву пісні.'); $('fq').focus(); } }; }); };
