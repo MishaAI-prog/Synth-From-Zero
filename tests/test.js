@@ -58,6 +58,9 @@ t('MIDI-файл: читаю ноти, барабани пропускаю', () 
   };
   const mp = Smf.melodyPart(mk(true).notes); assert.strictEqual(mp.pt, 1); assert.ok(mp.move > 0.8);
   const np = Smf.melodyPart(mk(false).notes); assert.ok(!np || np.move < 0.35); // лише супровід: мелодії немає
+  // Переробка для синтезатора: акорд, ударений 8 разів за такт, стає двома довгими нотами (верх і бас).
+  const strum = []; for (let i = 0; i < 8; i++) for (const n of [48, 55, 64]) strum.push({ n, t: i / 2, d: 0.5 });
+  assert.deepStrictEqual(Smf.arrange(strum).map(x => [x.n, x.t, x.d]), [[48, 0, 4], [64, 0, 4]]);
 });
 t('курс: джерела, ноти на клавіатурі CT-S300, пальці', () => {
   for (const l of C.L) {

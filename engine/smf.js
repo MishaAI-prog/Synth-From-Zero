@@ -61,6 +61,31 @@
     }
     return best;
   }
-  const api = { parse, steps, melodyPart };
+  // Гітарні ноти -> для синтезатора. Гітара б'є той самий акорд знову й знову; на клавішах його зручніше тримати.
+  // Лишаємо два голоси: верхній (права рука) і найнижчий (ліва). Повтори тієї самої ноти підряд зливаємо в одну довгу,
+  // але не через межу такту (4 долі), щоб на кожному такті нота звучала знову.
+  function arrange(notes, bar = 4) {
+    const groups = [];
+    for (const x of notes.slice().sort((a, c) => a.t - c.t || a.n - c.n)) {
+      const g = groups[groups.length - 1];
+      if (g && x.t - g.t < 0.08) g.n.push(x); else groups.push({ t: x.t, n: [x] });
+    }
+    const voice = pick => {
+      const out = [];
+      for (const g of groups) {
+        const x = pick(g.n); if (!x) continue;
+        const last = out[out.length - 1];
+        if (last && last.n === x.n && x.t - (last.t + last.d) < 0.3 && Math.floor(x.t / bar + 0.01) === Math.floor(last.t / bar + 0.01)) last.d = Math.max(last.d, x.t + x.d - last.t);
+        else out.push({ n: x.n, t: x.t, d: x.d, vel: x.vel });
+      }
+      // нота не може тривати довше, ніж до наступної в тому самому голосі
+      out.forEach((o, i) => { if (out[i + 1]) o.d = Math.min(o.d, out[i + 1].t - o.t); });
+      return out;
+    };
+    const top = voice(a => a.reduce((m, x) => x.n > m.n ? x : m));
+    const low = voice(a => { const lo = a.reduce((m, x) => x.n < m.n ? x : m); return a.some(x => x.n > lo.n) ? lo : null; });
+    return top.concat(low).sort((a, c) => a.t - c.t || a.n - c.n);
+  }
+  const api = { parse, steps, melodyPart, arrange };
   if (typeof module !== 'undefined') module.exports = api; else root.Smf = api;
 })(typeof window !== 'undefined' ? window : globalThis);

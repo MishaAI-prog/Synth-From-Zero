@@ -87,6 +87,27 @@
     finally { busy = false; box.remove(); }
   }
   // Розібрати байти одного файлу нот і додати пісню. Повертає назву або кидає помилку.
+  // Ноти -> дані пісні: кроки для навчання (з learn) і всі ноти для «Послухати» (з notes).
+  function pack(learn, notes, hand) {
+    const r = window.Smf.steps(learn, hand || 'top');
+    // Усі ноти файлу з їхньою справжньою довжиною (бас і мелодія разом) - щоб «Послухати» звучало як у файлі.
+    // [нота, початок, довжина, номер кроку] у долях; номер кроку - як групує Smf.steps (ноти разом < 0,08 долі).
+    const full = []; let gi = -1;
+    // hold - скільки тримати кожен крок (довжина найдовшої його ноти, але не довше, ніж до наступного кроку).
+    const at = [], hold = [];
+    for (const x of learn) { if (!at.length || x.t - at[at.length - 1] >= 0.08) { at.push(x.t); hold.push(x.d); } else hold[hold.length - 1] = Math.max(hold[hold.length - 1], x.d); }
+    for (const x of notes) { while (gi + 1 < at.length && at[gi + 1] <= x.t + 0.08) gi++; if (full.length < 24000) full.push(x.n, Math.round(x.t * 1000) / 1000, Math.round(Math.max(0.1, x.d) * 1000) / 1000, gi); }
+    return { steps: r.steps.slice(0, 2000), beats: r.beats.slice(0, 2000), hold: hold.map((d, i) => Math.round(Math.min(d, r.beats[i] || d) * 4) / 4).slice(0, 2000), full };
+  }
+  // Переробити гітарні ноти пісні для синтезатора: нова пісня поряд, стара лишається.
+  function forSynth(s) {
+    const notes = [];
+    for (let i = 0; i < s.full.length; i += 4) notes.push({ n: s.full[i], t: s.full[i + 1], d: s.full[i + 2], vel: 80 });
+    const a = window.Smf.arrange(notes);
+    const id = 'u' + Date.now() + Math.floor(Math.random() * 1000);
+    st.songs.push(Object.assign({ id, name: (s.name + ' · для синтезатора').slice(0, 80), bpm: s.bpm, arranged: true }, pack(a, a, 'all')));
+    St.save(); return id;
+  }
   async function addNotes(b, fname, hand) {
     const midi = b[0] === 0x4d && b[1] === 0x54 && b[2] === 0x68 && b[3] === 0x64;
     const m = midi ? window.Smf.parse(b) : /\.(gp|gpx|gp[345])$/i.test(fname) ? await window.Gp.parse(b) : await window.Mxml.parse(b);
@@ -100,20 +121,13 @@
       if (mp) learn = notes.filter(x => x.pt === mp.pt);
       if (!mp || mp.move < 0.35) warn = 'Інструменти в цьому MIDI-файлі грають лише супровід (акорди, перебір, бас, барабани), а партії голосу немає. Тому і «Послухати», і кроки - це супровід, а не те, що співають. Пошукай інший файл цієї пісні, де є партія «melody», «vocal» або «lead», чи фортепіанну версію.';
     }
-    const r = window.Smf.steps(learn, hand || 'top');
-    // Усі ноти файлу з їхньою справжньою довжиною (бас і мелодія разом) - щоб «Послухати» звучало як у файлі.
-    // [нота, початок, довжина, номер кроку] у долях; номер кроку - як групує Smf.steps (ноти разом < 0,08 долі).
-    const full = []; let gi = -1;
-    // hold - скільки тримати кожен крок (довжина найдовшої його ноти, але не довше, ніж до наступного кроку).
-    const at = [], hold = [];
-    for (const x of learn) { if (!at.length || x.t - at[at.length - 1] >= 0.08) { at.push(x.t); hold.push(x.d); } else hold[hold.length - 1] = Math.max(hold[hold.length - 1], x.d); }
-    for (const x of notes) { while (gi + 1 < at.length && at[gi + 1] <= x.t + 0.08) gi++; if (full.length < 24000) full.push(x.n, Math.round(x.t * 1000) / 1000, Math.round(Math.max(0.1, x.d) * 1000) / 1000, gi); }
+    const k = pack(learn, notes, hand || 'top');
     const name = (m.name || fname.split('/').pop().replace(NOTE_EXT, '')).trim().slice(0, 60) || 'Пісня';
     const id = 'u' + Date.now() + Math.floor(Math.random() * 1000);
-    const sg = { id, name, steps: r.steps.slice(0, 2000), beats: r.beats.slice(0, 2000), hold: hold.map((d, i) => Math.round(Math.min(d, r.beats[i] || d) * 4) / 4).slice(0, 2000), bpm: Math.min(200, Math.max(40, m.bpm)), full };
+    const sg = Object.assign({ id, name, bpm: Math.min(200, Math.max(40, m.bpm)) }, k);
     if (warn) sg.warn = warn;
     st.songs.push(sg);
-    return { id, name, n: Math.min(2000, r.steps.length), warn };
+    return { id, name, n: k.steps.length, warn };
   }
   async function addFile(f, hand) {
     if (AUDIO_EXT.test(f.name) || /^audio\//.test(f.type)) return addAudio(f, hand);
@@ -249,7 +263,7 @@
       };
       const draw = () => {
         el.innerHTML = `<p class="eyebrow">Пісня</p><h2>${esc(s.name)}</h2>${s.find ? `<div class="card"><h3>🎧 Грати разом з оригіналом</h3><p>Натисни кнопку: пісня відкриється на YouTube у браузері. Увімкни її там, повернись у програму (клавіші <b>Alt + Tab</b>) і грай акорди разом із записом. Підсвічені клавіші й «Натисни: …» підкажуть, що грати.</p><div class="row"><a class="btn main" href="${esc('https://www.youtube.com/results?search_query=' + encodeURIComponent(s.find + ' official'))}" target="_blank" rel="noopener">▶ Увімкнути оригінал (YouTube)</a></div><p class="mut small">Відкриється пошук YouTube: вибери відео самого виконавця (офіційне). Програма запис не скачує і не чує: звук іде з браузера. Якщо акорди під запис звучать фальшиво, напиши, яка пісня.</p></div>` : ''}${s.audio ? '<div class="card warn-card"><p><b>Ноти виписала програма з аудіо.</b> Можуть бути помилки: зайві або пропущені ноти. Спершу натисни «Послухати всю пісню» нижче й порівняй з оригіналом.</p></div>' : ''}${s.warn ? `<div class="card warn-card"><p><b>Мелодії тут, схоже, немає.</b> ${esc(s.warn)}</p></div>` : ''}${s.own ? '<p class="mut small">Власна вправа програми: мелодію й акорди склали ми, це не чужа пісня.</p>' : ''}${s.intro ? `<div class="card"><p>${s.intro}</p>${s.find ? `<p><b>Ноти мелодії й MIDI цієї пісні:</b></p><div class="row">${findLinks(s.find)}</div>${FIND_NOTE}` : ''}${s.src ? `<p class="src small mut">Джерело акордів: <a href="${esc(s.src[1])}" target="_blank" rel="noopener">${esc(s.src[0])}</a></p>` : ''}</div>` : ''}
-          <div class="row"><button class="main big" id="sgGo">Почати</button><button class="big" id="sgRh">🥁 Грати в ритмі (як гра)</button>${s.yt ? '<button class="big" id="sgYt">▶ Відео</button>' : ''}<button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
+          <div class="row"><button class="main big" id="sgGo">Почати</button><button class="big" id="sgRh">🥁 Грати в ритмі (як гра)</button>${s.yt ? '<button class="big" id="sgYt">▶ Відео</button>' : ''}${s.full && !s.arranged && !s.mine && !s.audio ? '<button class="big" id="sgArr">🎹 Переробити для синтезатора</button>' : ''}<button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
           <div class="card"><h3>Як має звучати</h3>
             <p class="mut small">Програма зіграє всю пісню через колонки комп'ютера чи телефона й підсвітить клавіші, які звучать. Синтезатор при цьому нічого не грає.${s.seq ? ' Акорди звучать у ритмі пісні з басом (без мелодії). Темп приблизний: увімкни оригінал і підбери число, щоб збігалося.' : ''}</p>
             <div class="row"><button class="main" id="lsGo" title="Пробіл">▶ Послухати всю пісню</button>
@@ -269,6 +283,7 @@
         $('sgGo').onclick = () => U.go('song', s.id, 'play');
         $('sgRh').onclick = () => U.go('game', 's-' + s.id, 'r');
         if ($('sgYt')) $('sgYt').onclick = () => window.openLink(s.yt);
+        if ($('sgArr')) $('sgArr').onclick = () => { const nid = forSynth(s); U.toast('Готово: гітарні повтори злито в довгі ноти. Стара пісня лишилась у списку.', 8000); U.go('song', nid); };
         $('sgEdit').onclick = () => { window.Setup.form($('sgForm'), s.id, s.setup, draw); $('sgForm').scrollIntoView({ behavior: 'smooth' }); };
         $('sgHow').onclick = () => U.go('setup'); $('sgBack').onclick = () => U.go('songs');
       };
