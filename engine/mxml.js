@@ -5,7 +5,7 @@
   // Дуже простий розбір XML: дерево з {tag, attrs, kids, text}.
   function tree(src) {
     const top = { tag: '#', kids: [] }, stack = [top];
-    src = src.replace(/<!--[\s\S]*?-->/g, '').replace(/<\?[\s\S]*?\?>/g, '').replace(/<!DOCTYPE[^>[]*(\[[\s\S]*?\])?>/i, '');
+    src = src.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;')).replace(/<!--[\s\S]*?-->/g, '').replace(/<\?[\s\S]*?\?>/g, '').replace(/<!DOCTYPE[^>[]*(\[[\s\S]*?\])?>/i, '');
     const re = /<(\/?)([\w:.-]+)([^>]*?)(\/?)>|([^<]+)/g; let m;
     while ((m = re.exec(src))) {
       const cur = stack[stack.length - 1];
@@ -61,7 +61,7 @@
   }
 
   // .mxl - це zip-архів. Шукаємо в ньому головний файл нот і розпаковуємо його вбудованими засобами браузера.
-  async function unzip(b) {
+  async function unzip(b, want) {
     const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), files = {};
     let e = b.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
     if (e < 0) throw Error('Пошкоджений файл .mxl.');
@@ -80,6 +80,7 @@
       if (typeof DecompressionStream === 'undefined') throw Error('Цей браузер не вміє розпаковувати .mxl. Скачай .musicxml або MIDI.');
       return await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
     };
+    if (want) { const nm = Object.keys(files).find(want); return nm ? read(nm) : null; }
     const cont = await read('META-INF/container.xml');
     let main = cont && (cont.match(/full-path\s*=\s*["']([^"']+)["']/) || [])[1];
     if (!main || !files[main]) main = Object.keys(files).find(n => !n.startsWith('META-INF') && /\.(musicxml|xml)$/i.test(n));
@@ -92,6 +93,6 @@
     const src = b[0] === 0x50 && b[1] === 0x4b ? await unzip(b) : new TextDecoder().decode(b);
     return parseXml(src);
   }
-  const api = { parse, parseXml };
+  const api = { parse, parseXml, tree, kid, kids, txt, unzip };
   if (typeof module !== 'undefined') module.exports = api; else root.Mxml = api;
 })(typeof window !== 'undefined' ? window : globalThis);
