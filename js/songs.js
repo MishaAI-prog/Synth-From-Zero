@@ -21,7 +21,7 @@
     ['YouTube: відеоурок на піаніно', q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q + ' piano tutorial')]
   ];
   const findLinks = q => FIND.map(([t, u]) => `<a class="btn ghost" href="${esc(u(q))}" target="_blank" rel="noopener">${esc(t)}</a>`).join('');
-  const FIND_NOTE = '<p class="mut small">Відкриється сайт у браузері. На MuseScore ноти тепер здебільшого платні (перевірено 8 грудня 2026: близько 0,5 $ за пісню або підписка), безкоштовно там можна хіба що послухати. Скачуй лише файли <b>.mid</b> (MIDI), <b>.mxl</b> / <b>.musicxml</b> (MusicXML) або <b>.gp</b> (Guitar Pro 7/8; старі .gp5 і .gpx програма поки не читає); файли .exe та інші не відкривай. Потім перетягни файл у вікно програми або натисни «Додати пісню (ноти або аудіо)» у «Мої пісні». Ноти на цих сайтах записали слухачі, тож перевір кнопкою «Послухати зразок».</p>';
+  const FIND_NOTE = '<p class="mut small">Відкриється сайт у браузері. На MuseScore ноти тепер здебільшого платні (перевірено 8 грудня 2026: близько 0,5 $ за пісню або підписка), безкоштовно там можна хіба що послухати. Скачуй лише файли <b>.mid</b> (MIDI), <b>.mxl</b> / <b>.musicxml</b> (MusicXML) або Guitar Pro (<b>.gp</b>, <b>.gp5</b>, <b>.gp4</b>, <b>.gp3</b>; лише .gpx з Guitar Pro 6 поки не читається), можна й у .zip-архіві; файли .exe та інші не відкривай. Потім перетягни файл у вікно програми або натисни «Додати пісню (ноти або аудіо)» у «Мої пісні». Ноти на цих сайтах записали слухачі, тож перевір кнопкою «Послухати зразок».</p>';
   const all = () => [...SONGS.map(s => Object.assign({ base: true }, s, { steps: N.seq(s.steps), both: s.both ? N.seq(s.both) : null })), ...st.songs];
   // Обидві руки (мелодія + бас) чи лише права - для готових пісень, де є бас. Пам'ятаємо вибір для кожної пісні.
   const both = s => !!(s.both && st.hands && st.hands[s.id] === 'both');
@@ -44,7 +44,7 @@
   window.SongList = all;
 
   // Додати пісню з файлу нот: MIDI (.mid) або MusicXML (.mxl, .musicxml). Ноти поза клавіатурою CT-S300 переносимо на октаву.
-  const NOTE_EXT = /\.(midi?|mxl|musicxml|xml|gp|gpx|gp[345])$/i, AUDIO_EXT = /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|webm)$/i;
+  const NOTE_EXT = /\.(midi?|mxl|musicxml|xml|gp|gpx|gp[345])$/i, ZIP_EXT = /\.zip$/i, AUDIO_EXT = /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|webm)$/i;
   let busy = false;
   // Пісня з аудіо: модель сама виписує ноти. Показуємо, скільки вже зроблено.
   async function addAudio(f, hand) {
@@ -67,23 +67,39 @@
     } catch (e) { U.toast('Не вдалося виписати ноти: ' + e.message, 9000); }
     finally { busy = false; box.remove(); }
   }
+  // Розібрати байти одного файлу нот і додати пісню. Повертає назву або кидає помилку.
+  async function addNotes(b, fname, hand) {
+    const midi = b[0] === 0x4d && b[1] === 0x54 && b[2] === 0x68 && b[3] === 0x64;
+    const m = midi ? window.Smf.parse(b) : /\.(gp|gpx|gp[345])$/i.test(fname) ? await window.Gp.parse(b) : await window.Mxml.parse(b);
+    const fit = n => { while (n < N.LO) n += 12; while (n > N.HI) n -= 12; return n; };
+    const notes = m.notes.map(x => Object.assign({}, x, { n: fit(x.n) }));
+    if (!notes.length) throw Error('У файлі не знайшлося нот.');
+    const r = window.Smf.steps(notes, hand || 'top');
+    const name = (m.name || fname.split('/').pop().replace(NOTE_EXT, '')).trim().slice(0, 60) || 'Пісня';
+    const id = 'u' + Date.now() + Math.floor(Math.random() * 1000);
+    st.songs.push({ id, name, steps: r.steps.slice(0, 2000), beats: r.beats.slice(0, 2000), bpm: Math.min(200, Math.max(40, m.bpm)) });
+    return { id, name, n: Math.min(2000, r.steps.length) };
+  }
   async function addFile(f, hand) {
     if (AUDIO_EXT.test(f.name) || /^audio\//.test(f.type)) return addAudio(f, hand);
     try {
-      if (!NOTE_EXT.test(f.name)) throw Error('Це не файл нот і не аудіо. Потрібен .mid, .mxl, .musicxml, .gp або mp3/wav.');
       if (f.size > 20e6) throw Error('Файл завеликий.');
       const b = new Uint8Array(await f.arrayBuffer());
-      const midi = b[0] === 0x4d && b[1] === 0x54 && b[2] === 0x68 && b[3] === 0x64;
-      const m = midi ? window.Smf.parse(b) : /\.(gp|gpx|gp[345])$/i.test(f.name) ? await window.Gp.parse(b) : await window.Mxml.parse(b);
-      const fit = n => { while (n < N.LO) n += 12; while (n > N.HI) n -= 12; return n; };
-      const notes = m.notes.map(x => Object.assign({}, x, { n: fit(x.n) }));
-      if (!notes.length) throw Error('У файлі не знайшлося нот.');
-      const r = window.Smf.steps(notes, hand || 'top');
-      const name = (m.name || f.name.replace(NOTE_EXT, '')).trim().slice(0, 60) || 'Пісня';
-      const id = 'u' + Date.now();
-      st.songs.push({ id, name, steps: r.steps.slice(0, 2000), beats: r.beats.slice(0, 2000), bpm: Math.min(200, Math.max(40, m.bpm)) });
-      St.save(); U.toast('Додано: ' + name + ' (' + Math.min(2000, r.steps.length) + ' кроків). Можна починати!', 6000); U.go('song', id);
-    } catch (e) { U.toast('Не вдалося прочитати файл: ' + e.message, 8000); }
+      if (ZIP_EXT.test(f.name)) {
+        // Архів (наприклад, із сайтів табів): додаємо всі файли нот, що в ньому є.
+        const z = await window.Mxml.unzip(b, '*'), list = z.names.filter(n => NOTE_EXT.test(n) && !/(^|\/)(__MACOSX|META-INF|\.)/.test(n)).slice(0, 20);
+        if (!list.length) throw Error('В архіві немає файлів нот (.gp, .gp5, .mid, .mxl…).');
+        const ok = [], bad = [];
+        for (const n of list) { try { ok.push(await addNotes(await z.read(n), n, hand)); } catch (e) { bad.push(n.split('/').pop() + ': ' + e.message); } }
+        St.save();
+        if (!ok.length) throw Error(bad.join(' '));
+        U.toast('З архіву додано: ' + ok.map(x => x.name).join(', ') + (bad.length ? '. Не вдалося: ' + bad.join(' ') : '.'), 9000);
+        return ok.length === 1 ? U.go('song', ok[0].id) : U.go('songs');
+      }
+      if (!NOTE_EXT.test(f.name)) throw Error('Це не файл нот і не аудіо. Потрібен .mid, .mxl, .musicxml, .gp, .gp5 (або .zip з ними) чи mp3/wav.');
+      const r = await addNotes(b, f.name, hand);
+      St.save(); U.toast('Додано: ' + r.name + ' (' + r.n + ' кроків). Можна починати!', 6000); U.go('song', r.id);
+    } catch (e) { U.toast('Не вдалося прочитати файл: ' + e.message, 9000); }
   }
   // Перетягнути файл нот у будь-яке місце вікна.
   addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); document.body.classList.add('drop'); } });
@@ -112,10 +128,10 @@
   U.screens.songs = el => {
     const list = all();
     el.innerHTML = `<p class="eyebrow">Мої пісні</p><h2>Мої пісні</h2>
-      <p class="mut">Скачай ноти пісні (файл <b>.mid</b>, <b>.mxl</b>, <b>.musicxml</b> або <b>.gp</b> з Guitar Pro 7/8) і додай сюди кнопкою або просто перетягни файл у вікно програми. Програма сама візьме з нього ноти, одразу відкриє пісню й підсвічуватиме, які клавіші натискати.</p>
+      <p class="mut">Скачай ноти пісні (файл <b>.mid</b>, <b>.mxl</b>, <b>.musicxml</b> або Guitar Pro <b>.gp</b> / <b>.gp5</b> / <b>.gp4</b> / <b>.gp3</b>; можна й .zip з ними) і додай сюди кнопкою або просто перетягни файл у вікно програми. Програма сама візьме з нього ноти, одразу відкриє пісню й підсвічуватиме, які клавіші натискати.</p>
       <p class="mut">Немає нот? Додай саму пісню (<b>mp3</b>, <b>wav</b>, <b>m4a</b>): програма сама спробує виписати з неї ноти. Найкраще виходить, коли в записі одна мелодія (піаніно, голос). З повної пісні з барабанами й басом вийде лише приблизна чернетка.</p>
       <div class="card"><div class="row">
-        <label class="filebtn main">Додати пісню (ноти або аудіо)<input type="file" id="mf" accept=".mid,.midi,.mxl,.musicxml,.xml,.gp,.gpx,.gp3,.gp4,.gp5,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm,audio/*" hidden></label>
+        <label class="filebtn main">Додати пісню (ноти або аудіо)<input type="file" id="mf" accept=".mid,.midi,.mxl,.musicxml,.xml,.gp,.gpx,.gp3,.gp4,.gp5,.zip,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm,audio/*" hidden></label>
         <label class="small">Що вчити: <select id="hand"><option value="top">лише мелодію (права рука)</option><option value="all">усі ноти</option><option value="low">лише бас (ліва рука)</option></select></label></div>
         <p class="mut small">Файл лишається на цьому пристрої, нікуди не надсилається. Барабани з файлу не беру. До кожної пісні можна записати, який тембр і темп ставити на синтезаторі.</p>
         <div class="row"><button class="ghost" id="toSetup">Як налаштувати синтезатор</button></div></div>

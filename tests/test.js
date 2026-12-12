@@ -149,7 +149,21 @@ const GPIF = `<?xml version="1.0" encoding="utf-8"?><GPIF><Score><Title><![CDATA
   assert.strictEqual(g.name, 'Тест & гітара'); assert.strictEqual(g.bpm, 90);
   const r3 = x => Math.round(x * 1000) / 1000;
   assert.deepStrictEqual(g.notes.map(x => [x.n, r3(x.t), r3(x.d)]), [[66, 0, 1], [60, 1, 0.75], [61, 1.75, 0.333], [45, 2.083, 2.917], [47, 5, 1]]);
-  await assert.rejects(Gp.parse(new TextEncoder().encode('\x18FICHIER GUITAR PRO v5.00')), /старий файл/);
-  ok++; console.log('✓ Guitar Pro 7/8 (.gp): лад і струна, каподастр, ліги, тріолі, барабани пропущено');
+  // Найменший файл Guitar Pro 3, складений вручну: 1 такт 4/4, гітара зі строєм E A D G B E (струна 1 - найвища), каподастр 1.
+  const by = [], I = v => { const x = Buffer.alloc(4); x.writeInt32LE(v); by.push(...x); }, B = v => by.push(v & 255);
+  const S = (s, len) => { const x = Buffer.from(s, 'latin1'); B(x.length); by.push(...x, ...Buffer.alloc(len - x.length)); };
+  const SU = s => { const x = Buffer.from(s, 'utf8'); I(x.length + 1); B(x.length); by.push(...x); };
+  S('FICHIER GUITAR PRO v3.00', 30); SU('Пісня'); SU(''); SU('Гурт'); for (let i = 0; i < 5; i++) SU(''); I(0);
+  B(0); I(100); I(0); by.push(...Buffer.alloc(768)); I(1); I(1);
+  B(3); B(4); B(4);                                                        // такт: 4/4
+  B(0); S('Guitar', 40); I(6); [64, 59, 55, 50, 45, 40, 0].forEach(I); I(1); I(1); I(2); I(24); I(1); I(0);
+  I(3);                                                                    // три доби
+  B(0); B(0); B(1 << 6); B(32); B(1); B(0);                                // четвертна, струна 1, лад 0 → 64 + 1
+  B(1); B(1); B(1 << 1); B(32); B(1); B(3);                                // восьма з крапкою, струна 6, лад 3 → 40 + 3 + 1
+  B(0); B(-1); B(1 << 1); B(32); B(2); B(3);                               // половинна, ліга на струні 6 → подовжує попередню
+  const g3 = await Gp.parse(new Uint8Array(by));
+  assert.strictEqual(g3.name, 'Гурт - Пісня'); assert.strictEqual(g3.bpm, 100);
+  assert.deepStrictEqual(g3.notes.map(x => [x.n, x.t, x.d]), [[65, 0, 1], [44, 1, 2.75]]);
+  ok++; console.log('✓ Guitar Pro 7/8 (.gp): лад і струна, каподастр, ліги, тріолі, барабани пропущено; Guitar Pro 3 (.gp3)');
   console.log(`\nУсе гаразд: ${ok} перевірок.`);
 })().catch(e => { console.error(e); process.exit(1); });

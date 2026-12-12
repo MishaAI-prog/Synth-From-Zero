@@ -72,14 +72,17 @@
       files[new TextDecoder().decode(b.subarray(p + 46, p + 46 + nl))] = { meth, csz, off };
       p += 46 + nl + xl + cl;
     }
-    const read = async nm => {
+    const read = async (nm, bytes) => {
       const f = files[nm]; if (!f) return null;
       const s = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), raw = b.subarray(s, s + f.csz);
-      if (f.meth === 0) return new TextDecoder().decode(raw);
-      if (f.meth !== 8) throw Error('Невідомий спосіб стискання в .mxl.');
-      if (typeof DecompressionStream === 'undefined') throw Error('Цей браузер не вміє розпаковувати .mxl. Скачай .musicxml або MIDI.');
-      return await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+      let out;
+      if (f.meth === 0) out = raw;
+      else if (f.meth !== 8) throw Error('Невідомий спосіб стискання в архіві.');
+      else if (typeof DecompressionStream === 'undefined') throw Error('Цей браузер не вміє розпаковувати архіви. Розпакуй файл сам.');
+      else out = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+      return bytes ? out : new TextDecoder().decode(out);
     };
+    if (want === '*') return { names: Object.keys(files), read: nm => read(nm, true) };   // усі файли архіву (байти)
     if (want) { const nm = Object.keys(files).find(want); return nm ? read(nm) : null; }
     const cont = await read('META-INF/container.xml');
     let main = cont && (cont.match(/full-path\s*=\s*["']([^"']+)["']/) || [])[1];
