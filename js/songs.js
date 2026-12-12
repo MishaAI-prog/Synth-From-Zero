@@ -289,7 +289,7 @@
               if (stopLearn) stopLearn();
               stopLearn = window.Steps.run($('lpBox'), {
                 text: `<b>Коло ${round}</b> · кроки ${a + 1}–${b}. Грай по порядку, потім почнеться знову.`,
-                play: steps.slice(a, b), beats: V0.beats.slice(a, b), hold: V0.hold && V0.hold.slice(a, b), bpm: Math.round((s.bpm || 80) * tempoOf(s.id)), flats: s.flats
+                play: steps.slice(a, b), fingers: window.Fingers.forSteps(steps, handOf(s)).slice(a, b), beats: V0.beats.slice(a, b), hold: V0.hold && V0.hold.slice(a, b), bpm: Math.round((s.bpm || 80) * tempoOf(s.id)), flats: s.flats
               }, { done: () => { round++; one(); } });
             };
             one(); $('lpLearn').textContent = '✕ Закінчити повтор'; $('lpBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -396,6 +396,9 @@
     const cuts = s.split && hand === 'right' ? [0, s.split, SS.length] : [0, SS.length], starts = [];
     for (let c = 0; c < cuts.length - 1; c++) for (let i = cuts[c]; i < cuts[c + 1]; i += 8) starts.push([i, Math.min(i + 8, cuts[c + 1])]);
     for (const [i, j] of starts) parts.push({ text: s.chords ? (s.split && i >= s.split ? `Частина ${parts.length + 1}. Тепер із басом: спершу низька нота лівою рукою, потім акорд правою.` : `Частина ${parts.length + 1}. Акорди по черзі правою рукою: натисни підсвічені клавіші разом.`) : hand === 'left' ? `Частина ${parts.length + 1}. Ліва рука: грай підсвічені ноти по черзі.` : two && s.full ? `Частина ${parts.length + 1}. Обидві руки: ліва - ноти нижче середнього До, права - вище. Підсвічені разом натискай разом.` : two ? `Частина ${parts.length + 1}. Обидві руки: права - мелодія, ліва - низька нота на початку такту (натискай разом із нотою мелодії).` : `Частина ${parts.length + 1}. Грай ноти по черзі, підсвічена клавіша - наступна.`, play: SS.slice(i, j), say: hand === 'right' && s.say ? s.say.slice(i, j) : undefined, flats: !!s.flats, beats: V.beats.slice(i, j), hold: (V.hold || V.beats).slice(i, j), bpm: speed });
+    // Номери пальців на клавішах, як у курсі (підбирає програма).
+    const fingers = window.Fingers.forSteps(SS, hand);
+    parts.forEach((p, k) => { const [i, j] = starts[k]; p.fingers = fingers.slice(i, j); p.text += ' <span class="mut small">Цифри на клавішах - пальці: 1 - великий, 5 - мізинець. Це підказка програми, якщо зручніше інакше - грай як зручно.</span>'; });
     const rec = []; let t0 = 0;
     const offRec = window.Midi.listen(e => {
       if ((e.type !== 'on' && e.type !== 'off') || rec.length > 4000) return;

@@ -88,4 +88,15 @@ t('ноти з картинки відео: де клавіші, що загор
   const tr = V.tracker(); [[0, []], [0.1, [60]], [0.2, [60, 64]], [0.3, [60, 64]], [0.4, [64]], [0.5, []]].forEach(([t, s]) => tr.frame(t, new Set(s)));
   assert.deepStrictEqual(tr.finish(0.6).map(x => [x.n, x.t, +x.d.toFixed(2)]), [[60, 0.1, 0.3], [64, 0.2, 0.3]]);
 });
+t('номери пальців у піснях', () => {
+  const F = require('../engine/fingers.js');
+  assert.deepStrictEqual(F.forSteps([60, 62, 64, 65, 67]), ['1', '2', '3', '4', '5']);
+  assert.deepStrictEqual(F.forSteps([67, 65, 64, 62, 60]), ['5', '4', '3', '2', '1']);
+  assert.deepStrictEqual(F.forSteps([48, 50, 52, 53, 55]), ['5', '4', '3', '2', '1']);
+  assert.deepStrictEqual(F.forSteps([36, 43, 48, 43]), ['5', '2', '1', '2']);
+  assert.deepStrictEqual(F.forSteps([[60, 64, 67], [48, 52, 55], [36, 60, 64, 67]]), ['1-3-5', '5-3-1', '5-1-3-5']);
+  assert.deepStrictEqual(F.forSteps([[57, 60, 64]], 'right'), ['1-3-5']);
+  assert.deepStrictEqual(F.forSteps([45, [57, 60, 64]], 'right'), ['5', '1-3-5']);
+  for (const f of F.forSteps([60, 72, 61, 80, 55, 40, [41, 43], [62, 63]])) assert.ok(/^[1-5](-[1-5])*$/.test(f), f);
+});
 console.log(`\nУсе гаразд: ${ok} перевірок.`);
