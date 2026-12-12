@@ -57,7 +57,7 @@
     return { steps, beats, hold: beats };
   }
   const handsFor = s => view(s, 'left').steps.length ? ['right', 'left', 'both'] : ['right'];
-  const handOf = s => { const h = (st.hands || {})[s.id] || (s.mine ? 'both' : 'right'); return handsFor(s).includes(h) ? h : 'right'; };
+  const handOf = s => { const h = (st.hands || {})[s.id] || 'both'; return handsFor(s).includes(h) ? h : 'right'; };
   window.SongPlay = { view, handsFor, handOf, HANDS, tempoOf, tempoOpts };
   // Запис гри: події синтезатора у [натиснула?, нота, мс, сила]. Програти - звуком програми.
   const playRec = (ev, btn) => {
@@ -160,6 +160,7 @@
       const draw = () => {
         el.innerHTML = `<p class="eyebrow">Пісня</p><h2>${esc(s.name)}</h2>${s.find ? `<div class="card"><h3>🎧 Грати разом з оригіналом</h3><p>Натисни кнопку: пісня відкриється на YouTube у браузері. Увімкни її там, повернись у програму (клавіші <b>Alt + Tab</b>) і грай акорди разом із записом. Підсвічені клавіші й «Натисни: …» підкажуть, що грати.</p><div class="row"><a class="btn main" href="${esc('https://www.youtube.com/results?search_query=' + encodeURIComponent(s.find + ' official'))}" target="_blank" rel="noopener">▶ Увімкнути оригінал (YouTube)</a></div><p class="mut small">Відкриється пошук YouTube: вибери відео самого виконавця (офіційне). Програма запис не скачує і не чує: звук іде з браузера. Якщо акорди під запис звучать фальшиво, напиши, яка пісня.</p></div>` : ''}${s.own ? '<p class="mut small">Власна вправа програми: мелодію й акорди склали ми, це не чужа пісня.</p>' : ''}${s.intro ? `<div class="card"><p>${s.intro}</p>${s.src ? `<p class="src small mut">Джерело акордів: <a href="${esc(s.src[1])}" target="_blank" rel="noopener">${esc(s.src[0])}</a></p>` : ''}</div>` : ''}
           <div class="row"><button class="main big" id="sgGo">Почати</button><button class="big" id="sgRh">🥁 Грати в ритмі (як гра)</button>${s.yt ? '<button class="big" id="sgYt">▶ Відео</button>' : ''}<button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
+          <div id="sgVid"></div>
           ${handsRow()}
           <div class="card"><h3>Як має звучати</h3>
             <p class="mut small">Програма зіграє всю пісню через колонки комп'ютера чи телефона й підсвітить клавіші, які звучать. Синтезатор при цьому нічого не грає.${s.seq ? ' Акорди звучать у ритмі пісні з басом (без мелодії). Темп приблизний: увімкни оригінал і підбери число, щоб збігалося.' : ''}</p>
@@ -179,7 +180,7 @@
         if ($('sgSp')) $('sgSp').onchange = () => { setTempo(s.id, +$('sgSp').value); window.Sound.stop(); draw(); };
         $('sgGo').onclick = () => U.go('song', s.id, 'play');
         $('sgRh').onclick = () => U.go('game', 's-' + s.id, 'r');
-        if ($('sgYt')) $('sgYt').onclick = () => window.openLink(s.yt);
+        if ($('sgYt')) $('sgYt').onclick = () => { if (window.Video.id(s.yt)) { const b = $('sgVid'); if (b.innerHTML) b.innerHTML = ''; else { window.Video.show(b, s.yt); b.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } } else window.openLink(s.yt); };
         $('sgEdit').onclick = () => { window.Setup.form($('sgForm'), s.id, s.setup, draw); $('sgForm').scrollIntoView({ behavior: 'smooth' }); };
         $('sgHow').onclick = () => U.go('setup'); $('sgBack').onclick = () => U.go('songs');
       };

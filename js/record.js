@@ -1,6 +1,7 @@
 // «Підібрати з відео»: вона дивиться відеоурок (наприклад, на YouTube), грає на синтезаторі, а програма
 // записує, які клавіші й коли вона натискала, і зберігає це як нову пісню в «Мої пісні».
-// Програма лише слухає синтезатор (як завжди) і нічого не завантажує з відео: відео відкривається в браузері.
+// Програма лише слухає синтезатор (як завжди). Відео YouTube показується прямо в програмі (програвач самого YouTube,
+// youtube-nocookie.com); інші посилання відкриваються в браузері. Нічого з відео не скачується.
 (function () {
   const U = window.UI, $ = U.$, esc = U.esc, M = window.Midi, St = window.Store, st = St.st, N = window.Notes;
   const okLink = u => { try { const x = new URL(u.trim()); return x.protocol === 'https:' ? x.href : ''; } catch (e) { return ''; } };
@@ -8,14 +9,35 @@
   const openLink = u => { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove(); };
   window.openLink = openLink;
 
+  // Номер ролика з посилання YouTube (watch?v=, youtu.be/, shorts/, live/, embed/); '' - це не YouTube.
+  const videoId = u => {
+    try {
+      const x = new URL(String(u).trim()), h = x.hostname.replace(/^(www|m|music)\./, ''), p = x.pathname.split('/');
+      const id = h === 'youtu.be' ? p[1] : h === 'youtube.com' || h === 'youtube-nocookie.com' ? x.searchParams.get('v') || (/^(shorts|live|embed)$/.test(p[1]) ? p[2] : '') : '';
+      return x.protocol === 'https:' && /^[\w-]{11}$/.test(id || '') ? id : '';
+    } catch (e) { return ''; }
+  };
+  // Програвач YouTube усередині сторінки, зі швидкістю (щоб устигати повторювати).
+  const show = (box, url) => {
+    const id = videoId(url); if (!id) { box.innerHTML = ''; return false; }
+    const src = `https://www.youtube-nocookie.com/embed/${id}?enablejsapi=1&rel=0&playsinline=1&origin=${encodeURIComponent(location.origin)}`;
+    box.innerHTML = `<div class="vid"><iframe src="${esc(src)}" title="Відео YouTube" allow="encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+      <div class="row"><label class="small">Швидкість відео: <select><option value="0.25">дуже повільно (0.25)</option><option value="0.5">повільно (0.5)</option><option value="0.75">трохи повільніше (0.75)</option><option value="1" selected>як є</option></select></label></div>`;
+    const fr = box.querySelector('iframe'), sel = box.querySelector('select');
+    sel.onchange = () => fr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setPlaybackRate', args: [+sel.value] }), 'https://www.youtube-nocookie.com');
+    return true;
+  };
+  window.Video = { id: videoId, show };
+
   U.screens.record = el => {
     let rec = [], on = false, t0 = 0, open = {}, timer = 0;
     const draft = st.ui.recDraft || {};
     el.innerHTML = `<p class="eyebrow">Мої пісні</p><h2>🎙 Підібрати з відео й записати</h2>
       <p class="mut">Знайди відеоурок пісні (наприклад, на YouTube, де ноти падають на клавіші), грай за ним на синтезаторі, а програма запам'ятає, що ти зіграла. Потім пісня з'явиться в «Мої пісні», і її можна вчити, як будь-яку іншу.</p>
       <div class="card"><h3>1. Відео (не обов'язково)</h3>
-        <div class="row"><input id="rcUrl" placeholder="встав посилання на відео (https://…)" maxlength="300" style="flex:1;min-width:14em" value="${esc(draft.url || '')}"><button id="rcOpen">▶ Відкрити відео</button></div>
-        <p class="mut small">Відео відкриється в браузері. Порада: у YouTube ⚙ → «Швидкість» → 0.5, щоб устигати. Повернутися в програму - <b>Alt + Tab</b>. Програма відео не скачує й не чує: вона слухає лише твій синтезатор.</p></div>
+        <div class="row"><input id="rcUrl" placeholder="встав посилання на відео (https://…)" maxlength="300" style="flex:1;min-width:14em" value="${esc(draft.url || '')}"><button id="rcOpen">▶ Показати відео</button></div>
+        <div id="rcVid"></div>
+        <p class="mut small">Відео YouTube грає прямо тут: перемикатися в браузер не треба. Постав паузу чи повільнішу швидкість, щоб устигати. Посилання іншого сайту відкриється в браузері.</p></div>
       <div class="card"><h3>2. Запис</h3>
         <div id="rcWarn"></div>
         <div class="row"><button class="main big" id="rcGo">● Почати запис</button><button class="ghost" id="rcAgain" hidden>↺ Почати заново</button><span id="rcInfo" class="mut small"></span></div>
@@ -30,7 +52,8 @@
     warn();
     const keepDraft = () => { st.ui.recDraft = { url: $('rcUrl').value.trim(), name: $('rcName').value.trim() }; St.save(); };
     $('rcUrl').oninput = keepDraft; $('rcName').oninput = keepDraft;
-    $('rcOpen').onclick = () => { const u = okLink($('rcUrl').value); if (!u) { U.toast('Встав посилання, яке починається з https://'); return $('rcUrl').focus(); } openLink(u); };
+    $('rcOpen').onclick = () => { const u = okLink($('rcUrl').value); if (!u) { U.toast('Встав посилання, яке починається з https://'); return $('rcUrl').focus(); } if (!show($('rcVid'), u)) openLink(u); };
+    show($('rcVid'), $('rcUrl').value);
     const info = () => {
       const n = rec.length, sec = n ? Math.round((rec[n - 1].t + rec[n - 1].d)) : 0;
       $('rcInfo').textContent = on ? (n ? `Записую… нот: ${n}, ${sec} с` : 'Готово: грай, запис почнеться з першої ноти') : n ? `Записано нот: ${n}` : '';
