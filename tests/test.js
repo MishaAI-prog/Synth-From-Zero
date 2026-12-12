@@ -44,6 +44,20 @@ t('MIDI-файл: читаю ноти, барабани пропускаю', () 
   assert.strictEqual(m.bpm, 120); assert.strictEqual(m.notes.length, 3);
   const s = Smf.steps(m.notes, 'all'); assert.deepStrictEqual(s.steps, [60, [64, 67]]); assert.deepStrictEqual(s.beats, [1, 1]);
   assert.deepStrictEqual(Smf.steps(m.notes, 'top').steps, [60, 67]);
+  // Формат 0: усе в одній доріжці. Канал 0 - «качання» акорду (ритм-гітара), канал 1 - мелодія, канал 2 - бас.
+  const mk = withMel => {
+    const e = []; let last = 0; const at = []; // [час, байти]
+    for (let i = 0; i < 32; i++) { const t0 = i * 240; at.push([t0, 0x90, 64, 90], [t0, 0x90, 59, 90], [t0 + 200, 0x80, 64, 0], [t0 + 200, 0x80, 59, 0]); }
+    for (let i = 0; i < 16; i++) at.push([i * 480, 0xc2, 33], [i * 480, 0x92, 40, 90], [i * 480 + 400, 0x82, 40, 0]);
+    const mel = [72, 74, 76, 77, 79, 77, 76, 74, 72, 71, 72, 74, 76, 74, 72, 71];
+    if (withMel) mel.forEach((n, i) => at.push([i * 480, 0x91, n, 100], [i * 480 + 450, 0x81, n, 0]));
+    at.sort((a, b) => a[0] - b[0]);
+    for (const [tt, ...bytes] of at) { e.push(...vlq(tt - last), ...bytes); last = tt; }
+    e.push(0, 0xff, 0x2f, 0);
+    return Smf.parse(Uint8Array.from([...Buffer.from('MThd'), ...u32(6), 0, 0, 0, 1, 1, 0xe0, ...Buffer.from('MTrk'), ...u32(e.length), ...e]));
+  };
+  const mp = Smf.melodyPart(mk(true).notes); assert.strictEqual(mp.pt, 1); assert.ok(mp.move > 0.8);
+  const np = Smf.melodyPart(mk(false).notes); assert.ok(!np || np.move < 0.35); // лише супровід: мелодії немає
 });
 t('курс: джерела, ноти на клавіатурі CT-S300, пальці', () => {
   for (const l of C.L) {

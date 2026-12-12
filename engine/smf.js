@@ -12,7 +12,7 @@
     const notes = [], tempos = []; let name = '';
     for (let tr = 0; tr < ntr && p < b.length; tr++) {
       if (str(4) !== 'MTrk') throw Error('Пошкоджений MIDI-файл.');
-      p += 4; const len = u32(), end = p + len; let t = 0, run = 0; const open = {};
+      p += 4; const len = u32(), end = p + len; let t = 0, run = 0; const open = {}, prog = {};
       while (p < end) {
         t += vlq(); let s = b[p];
         if (s & 0x80) p++; else s = run;
@@ -20,9 +20,10 @@
         if (s === 0xf0 || s === 0xf7) { p += vlq(); continue; }
         run = s; const cmd = s & 0xf0, ch = s & 15, d1 = b[p++], d2 = (cmd === 0xc0 || cmd === 0xd0) ? 0 : b[p++];
         if (ch === 9) continue; // 10-й канал - барабани, не ноти
+        if (cmd === 0xc0) { prog[ch] = d1; continue; }
         const k = ch * 128 + d1;
-        if (cmd === 0x90 && d2 > 0) { (open[k] = open[k] || []).push({ n: d1, t, vel: d2, tr }); }
-        else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) { const o = open[k] && open[k].shift(); if (o) notes.push({ n: o.n, t: o.t / div, d: (t - o.t) / div, vel: o.vel, tr }); }
+        if (cmd === 0x90 && d2 > 0) { (open[k] = open[k] || []).push({ n: d1, t, vel: d2, tr, pt: tr * 16 + ch, prog: prog[ch] || 0 }); }
+        else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) { const o = open[k] && open[k].shift(); if (o) notes.push({ n: o.n, t: o.t / div, d: (t - o.t) / div, vel: o.vel, tr, pt: o.pt, prog: o.prog }); }
       }
       p = end;
     }
@@ -40,6 +41,26 @@
     const beats = groups.map((g, i) => i + 1 < groups.length ? Math.max(0.25, Math.round((groups[i + 1].t - g.t) * 4) / 4) : 1);
     return { steps: out.map(s => s.length === 1 ? s[0] : s), beats };
   }
-  const api = { parse, steps };
+  // Яка партія файлу найбільше схожа на мелодію. Партія = доріжка + канал (у MIDI формату 0 усі інструменти
+  // в одній доріжці, різняться лише каналом). Бас і надто низькі партії пропускаємо. Мірило - верхній голос:
+  // у мелодії він весь час змінює висоту, а в ритм-гітари чи «качання» акордів б'є в ту саму ноту.
+  // Повертає { pt, move } (move - частка кроків, де верхня нота інша, ніж перед тим) або null.
+  function melodyPart(notes) {
+    const by = {};
+    for (const x of notes) if (x.pt !== undefined) (by[x.pt] = by[x.pt] || []).push(x);
+    let best = null;
+    for (const pt in by) {
+      const a = by[pt]; if (a.length < 16) continue;
+      if (a[0].prog >= 32 && a[0].prog <= 39) continue; // бас
+      const ns = a.map(x => x.n).sort((p, q) => p - q); if (ns[ns.length >> 1] < 52 || new Set(ns).size < 5) continue;
+      const top = []; let gt = -1e9;
+      for (const x of a) { if (x.t - gt < 0.08) top[top.length - 1] = Math.max(top[top.length - 1], x.n); else { top.push(x.n); gt = x.t; } }
+      let ch = 0; for (let i = 1; i < top.length; i++) if (top[i] !== top[i - 1]) ch++;
+      const move = ch / Math.max(1, top.length - 1);
+      if (!best || move > best.move + 0.05 || (Math.abs(move - best.move) <= 0.05 && a.length > best.count)) best = { pt: +pt, move, count: a.length };
+    }
+    return best;
+  }
+  const api = { parse, steps, melodyPart };
   if (typeof module !== 'undefined') module.exports = api; else root.Smf = api;
 })(typeof window !== 'undefined' ? window : globalThis);

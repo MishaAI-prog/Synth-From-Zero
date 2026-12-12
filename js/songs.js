@@ -93,15 +93,24 @@
     const fit = n => { while (n < N.LO) n += 12; while (n > N.HI) n -= 12; return n; };
     const notes = m.notes.map(x => Object.assign({}, x, { n: fit(x.n) }));
     if (!notes.length) throw Error('У файлі не знайшлося нот.');
-    const r = window.Smf.steps(notes, hand || 'top');
+    // MIDI: учимо одну партію - ту, що найбільше схожа на мелодію (а не гітарні акорди чи бас). «Послухати» грає все.
+    let warn = '', learn = notes;
+    if (midi) {
+      const mp = window.Smf.melodyPart(notes);
+      if (mp) learn = notes.filter(x => x.pt === mp.pt);
+      if (!mp || mp.move < 0.35) warn = 'Інструменти в цьому MIDI-файлі грають лише супровід (акорди, перебір, бас, барабани), а партії голосу немає. Тому і «Послухати», і кроки - це супровід, а не те, що співають. Пошукай інший файл цієї пісні, де є партія «melody», «vocal» або «lead», чи фортепіанну версію.';
+    }
+    const r = window.Smf.steps(learn, hand || 'top');
     // Усі ноти файлу з їхньою справжньою довжиною (бас і мелодія разом) - щоб «Послухати» звучало як у файлі.
     // [нота, початок, довжина, номер кроку] у долях; номер кроку - як групує Smf.steps (ноти разом < 0,08 долі).
     const full = []; let gi = -1, gt = -1e9;
     for (const x of notes) { if (x.t - gt >= 0.08) { gi++; gt = x.t; } if (full.length < 24000) full.push(x.n, Math.round(x.t * 1000) / 1000, Math.round(Math.max(0.1, x.d) * 1000) / 1000, gi); }
     const name = (m.name || fname.split('/').pop().replace(NOTE_EXT, '')).trim().slice(0, 60) || 'Пісня';
     const id = 'u' + Date.now() + Math.floor(Math.random() * 1000);
-    st.songs.push({ id, name, steps: r.steps.slice(0, 2000), beats: r.beats.slice(0, 2000), bpm: Math.min(200, Math.max(40, m.bpm)), full });
-    return { id, name, n: Math.min(2000, r.steps.length) };
+    const sg = { id, name, steps: r.steps.slice(0, 2000), beats: r.beats.slice(0, 2000), bpm: Math.min(200, Math.max(40, m.bpm)), full };
+    if (warn) sg.warn = warn;
+    st.songs.push(sg);
+    return { id, name, n: Math.min(2000, r.steps.length), warn };
   }
   async function addFile(f, hand) {
     if (AUDIO_EXT.test(f.name) || /^audio\//.test(f.type)) return addAudio(f, hand);
@@ -121,7 +130,7 @@
       }
       if (!NOTE_EXT.test(f.name)) throw Error('Це не файл нот і не аудіо. Потрібен .mid, .mxl, .musicxml, .gp, .gp5 (або .zip з ними) чи mp3/wav.');
       const r = await addNotes(b, f.name, hand);
-      St.save(); U.toast('Додано: ' + r.name + ' (' + r.n + ' кроків). Можна починати!', 6000); U.go('song', r.id);
+      St.save(); U.toast(r.warn ? 'Додано: ' + r.name + '. Але мелодії голосу в цьому файлі, схоже, немає - подробиці на сторінці пісні.' : 'Додано: ' + r.name + ' (' + r.n + ' кроків). Можна починати!', 8000); U.go('song', r.id);
     } catch (e) { U.toast('Не вдалося прочитати файл: ' + e.message, 9000); }
   }
   // Перетягнути файл нот у будь-яке місце вікна.
@@ -236,7 +245,7 @@
         </details>`;
       };
       const draw = () => {
-        el.innerHTML = `<p class="eyebrow">Пісня</p><h2>${esc(s.name)}</h2>${s.find ? `<div class="card"><h3>🎧 Грати разом з оригіналом</h3><p>Натисни кнопку: пісня відкриється на YouTube у браузері. Увімкни її там, повернись у програму (клавіші <b>Alt + Tab</b>) і грай акорди разом із записом. Підсвічені клавіші й «Натисни: …» підкажуть, що грати.</p><div class="row"><a class="btn main" href="${esc('https://www.youtube.com/results?search_query=' + encodeURIComponent(s.find + ' official'))}" target="_blank" rel="noopener">▶ Увімкнути оригінал (YouTube)</a></div><p class="mut small">Відкриється пошук YouTube: вибери відео самого виконавця (офіційне). Програма запис не скачує і не чує: звук іде з браузера. Якщо акорди під запис звучать фальшиво, напиши, яка пісня.</p></div>` : ''}${s.audio ? '<div class="card warn-card"><p><b>Ноти виписала програма з аудіо.</b> Можуть бути помилки: зайві або пропущені ноти. Спершу натисни «Послухати всю пісню» нижче й порівняй з оригіналом.</p></div>' : ''}${s.own ? '<p class="mut small">Власна вправа програми: мелодію й акорди склали ми, це не чужа пісня.</p>' : ''}${s.intro ? `<div class="card"><p>${s.intro}</p>${s.find ? `<p><b>Ноти мелодії й MIDI цієї пісні:</b></p><div class="row">${findLinks(s.find)}</div>${FIND_NOTE}` : ''}${s.src ? `<p class="src small mut">Джерело акордів: <a href="${esc(s.src[1])}" target="_blank" rel="noopener">${esc(s.src[0])}</a></p>` : ''}</div>` : ''}
+        el.innerHTML = `<p class="eyebrow">Пісня</p><h2>${esc(s.name)}</h2>${s.find ? `<div class="card"><h3>🎧 Грати разом з оригіналом</h3><p>Натисни кнопку: пісня відкриється на YouTube у браузері. Увімкни її там, повернись у програму (клавіші <b>Alt + Tab</b>) і грай акорди разом із записом. Підсвічені клавіші й «Натисни: …» підкажуть, що грати.</p><div class="row"><a class="btn main" href="${esc('https://www.youtube.com/results?search_query=' + encodeURIComponent(s.find + ' official'))}" target="_blank" rel="noopener">▶ Увімкнути оригінал (YouTube)</a></div><p class="mut small">Відкриється пошук YouTube: вибери відео самого виконавця (офіційне). Програма запис не скачує і не чує: звук іде з браузера. Якщо акорди під запис звучать фальшиво, напиши, яка пісня.</p></div>` : ''}${s.audio ? '<div class="card warn-card"><p><b>Ноти виписала програма з аудіо.</b> Можуть бути помилки: зайві або пропущені ноти. Спершу натисни «Послухати всю пісню» нижче й порівняй з оригіналом.</p></div>' : ''}${s.warn ? `<div class="card warn-card"><p><b>Мелодії тут, схоже, немає.</b> ${esc(s.warn)}</p></div>` : ''}${s.own ? '<p class="mut small">Власна вправа програми: мелодію й акорди склали ми, це не чужа пісня.</p>' : ''}${s.intro ? `<div class="card"><p>${s.intro}</p>${s.find ? `<p><b>Ноти мелодії й MIDI цієї пісні:</b></p><div class="row">${findLinks(s.find)}</div>${FIND_NOTE}` : ''}${s.src ? `<p class="src small mut">Джерело акордів: <a href="${esc(s.src[1])}" target="_blank" rel="noopener">${esc(s.src[0])}</a></p>` : ''}</div>` : ''}
           <div class="row"><button class="main big" id="sgGo">Почати</button><button class="big" id="sgRh">🥁 Грати в ритмі (як гра)</button>${s.yt ? '<button class="big" id="sgYt">▶ Відео</button>' : ''}<button class="ghost" id="sgEdit">Змінити налаштування</button><button class="ghost" id="sgHow">Як налаштувати синтезатор</button><button class="ghost" id="sgBack">До пісень</button></div>
           <div class="card"><h3>Як має звучати</h3>
             <p class="mut small">Програма зіграє всю пісню через колонки комп'ютера чи телефона й підсвітить клавіші, які звучать. Синтезатор при цьому нічого не грає.${s.seq ? ' Акорди звучать у ритмі пісні з басом (без мелодії). Темп приблизний: увімкни оригінал і підбери число, щоб збігалося.' : ''}</p>
