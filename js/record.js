@@ -21,7 +21,7 @@
   const show = (box, url) => {
     const id = videoId(url); if (!id) { box.innerHTML = ''; return false; }
     const src = `https://www.youtube-nocookie.com/embed/${id}?enablejsapi=1&rel=0&playsinline=1&origin=${encodeURIComponent(location.origin)}`;
-    box.innerHTML = `<div class="vid"><iframe src="${esc(src)}" title="Відео YouTube" allow="encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+    box.innerHTML = `<div class="vid"><iframe src="${esc(src)}" title="Відео YouTube" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
       <div class="row"><label class="small">Швидкість відео: <select><option value="0.25">дуже повільно (0.25)</option><option value="0.5">повільно (0.5)</option><option value="0.75">трохи повільніше (0.75)</option><option value="1" selected>як є</option></select></label></div>`;
     const fr = box.querySelector('iframe'), sel = box.querySelector('select');
     sel.onchange = () => fr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setPlaybackRate', args: [+sel.value] }), 'https://www.youtube-nocookie.com');

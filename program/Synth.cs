@@ -83,6 +83,12 @@ class Synth : Form {
                 string name = Path.GetFileName(v.ResultFilePath); if (Path.GetExtension(name).ToLowerInvariant() != ".json") { v.Cancel = true; return; }
                 v.ResultFilePath = Path.Combine(dir, name);
             };
+            // Кнопка «на весь екран» у відео: вікно теж розгортаємо на весь екран, а потім повертаємо, як було.
+            bool wasFull = true;
+            c.ContainsFullScreenElementChanged += (s, v) => {
+                if (c.ContainsFullScreenElement) { wasFull = full; if (!full) Full(true); }
+                else if (!wasFull) Full(false);
+            };
             c.NewWindowRequested += (s, v) => { v.Handled = true; Out(v.Uri, v.IsUserInitiated); };
             c.WebMessageReceived += (s, v) => {
                 if (!Ours(v.Source)) return; string m = v.TryGetWebMessageAsString();
